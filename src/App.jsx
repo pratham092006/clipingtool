@@ -45,6 +45,7 @@ import {
   initializeIdentity,
   signOut,
   supabase,
+  browserProcessing,
 } from "./client.js";
 
 const formatTime = (n) =>
@@ -143,7 +144,7 @@ function App() {
   function chooseFile() {
     if (busy) return;
     if (!requireUser()) return;
-    if (!user.active) {
+    if (!user.active && !user.canProcess) {
       navigate("billing");
       return;
     }
@@ -163,48 +164,63 @@ function App() {
       );
       return;
     }
-    if (!/\.(mp4|mov)$/i.test(file.name) || file.size > 1024 ** 3) {
-      setError("Upload an MP4 or MOV video up to 1 GB.");
+    if (
+      !/\.(mp4|mov)$/i.test(file.name) ||
+      file.size > (browserProcessing ? 100 * 1024 ** 2 : 1024 ** 3)
+    ) {
+      setError(
+        browserProcessing
+          ? "Choose an MP4 or MOV up to 100 MB."
+          : "Upload an MP4 or MOV video up to 1 GB.",
+      );
       return;
     }
     setError("");
-    setBusy("Uploading your video…");
+    setBusy(
+      browserProcessing
+        ? "Preparing your video in this browser…"
+        : "Uploading your video…",
+    );
     setExportJob(null);
     try {
       const body = new FormData();
       body.append("video", file);
       body.append("rights", "true");
       const headers = await authHeaders();
-      const project = await new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        uploadRequest.current = xhr;
-        xhr.open("POST", apiUrl("/api/projects"));
-        for (const [key, value] of Object.entries(headers))
-          xhr.setRequestHeader(key, value);
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable)
-            setBusy(
-              e.loaded === e.total
-                ? "Preparing video and audio…"
-                : `Uploading video · ${Math.round((e.loaded / e.total) * 100)}%`,
-            );
-        };
-        xhr.onload = () => {
-          try {
-            const data = JSON.parse(xhr.responseText);
-            xhr.status < 300 ? resolve(data) : reject(new Error(data.error));
-          } catch {
-            reject(new Error("Could not upload the video."));
-          }
-        };
-        xhr.onerror = () =>
-          reject(
-            new Error(
-              "Upload interrupted. Check your connection and try again.",
-            ),
-          );
-        xhr.send(body);
-      });
+      const project = browserProcessing
+        ? await api("/api/projects", { method: "POST", body })
+        : await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            uploadRequest.current = xhr;
+            xhr.open("POST", apiUrl("/api/projects"));
+            for (const [key, value] of Object.entries(headers))
+              xhr.setRequestHeader(key, value);
+            xhr.upload.onprogress = (e) => {
+              if (e.lengthComputable)
+                setBusy(
+                  e.loaded === e.total
+                    ? "Preparing video and audio…"
+                    : `Uploading video · ${Math.round((e.loaded / e.total) * 100)}%`,
+                );
+            };
+            xhr.onload = () => {
+              try {
+                const data = JSON.parse(xhr.responseText);
+                xhr.status < 300
+                  ? resolve(data)
+                  : reject(new Error(data.error));
+              } catch {
+                reject(new Error("Could not upload the video."));
+              }
+            };
+            xhr.onerror = () =>
+              reject(
+                new Error(
+                  "Upload interrupted. Check your connection and try again.",
+                ),
+              );
+            xhr.send(body);
+          });
       pendingUpload.current = null;
       setSelected(project);
       setView("editor");
@@ -279,7 +295,7 @@ function App() {
     setClip(updated.clips[0] || null);
     setDirty(false);
     await loadProjects();
-    setUser(await api("/api/me"));
+    setUser(await currentAccount());
     return updated;
   }
   function openProject(project) {
@@ -364,7 +380,13 @@ function App() {
             clearInterval(poll.current);
             setBusy("");
             if (next.status === "failed") setError(next.error);
-            else setNotice("Export ready. Download your finished MP4.");
+            else {
+              setNotice("Export ready. Download your finished MP4.");
+              const items = await loadProjects();
+              const fresh = items?.find((p) => p.id === projectId);
+              if (fresh)
+                setSelected((p) => (p ? { ...p, exports: fresh.exports } : p));
+            }
           }
         } catch (e) {
           clearInterval(poll.current);
@@ -672,7 +694,11 @@ function App() {
                       <strong>
                         Drop your video here, or <u>browse files</u>
                       </strong>
-                      <p>MP4 or MOV · up to 1 GB · max 60 minutes</p>
+                      <p>
+                        {browserProcessing
+                          ? "MP4 or MOV · up to 100 MB · max 15 minutes"
+                          : "MP4 or MOV · up to 1 GB · max 60 minutes"}
+                      </p>
                       <span className="private-note">
                         <ShieldCheck size={13} />
                         Your videos stay in your private workspace
@@ -1081,12 +1107,12 @@ function App() {
                     <strong>
                       {Math.ceil(user?.minutesUsed || 0)} minutes used
                     </strong>
-                    <span>of 150</span>
+                    <span>of {user?.minutesLimit || 150}</span>
                   </div>
                   <div className="usage-track">
                     <div
                       style={{
-                        width: `${Math.min(100, ((user?.minutesUsed || 0) / 150) * 100)}%`,
+                        width: `${Math.min(100, ((user?.minutesUsed || 0) / (user?.minutesLimit || 150)) * 100)}%`,
                       }}
                     />
                   </div>
@@ -1095,7 +1121,7 @@ function App() {
                     onClick={async () => {
                       if (!requireUser()) return;
                       try {
-                        setUser(await api("/api/me"));
+                        setUser(await currentAccount({ refresh: true }));
                         setNotice(
                           "Your account and subscription have been refreshed.",
                         );
@@ -1108,10 +1134,9 @@ function App() {
                     Refresh account
                   </button>
                   <div className="small-print">
-                    Local storage: up to 3 hours of source video and 20 exports
-                    per project. Processing is limited by your hardware. Cloud
-                    hosting, a domain, and payment processing can introduce
-                    costs.
+                    {browserProcessing
+                      ? "Videos stay in this browser. Up to 10 projects, 10 exports per project, and 90 seconds per clip. Clearing site data removes recordings, exports, and the browser usage counter."
+                      : "Local storage: up to 3 hours of source video and 20 exports per project. Processing is limited by your hardware."}
                   </div>
                   {user?.billingConfigured && (
                     <button
@@ -1139,7 +1164,9 @@ function App() {
                   [
                     "01",
                     "Upload your recording",
-                    "Choose an MP4 or MOV with English speech, up to 60 minutes and 1 GB. Confirm you own it or have permission to use it.",
+                    browserProcessing
+                      ? "Choose an MP4 or MOV with English speech, up to 100 MB and 15 minutes. Your recording stays in this browser."
+                      : "Choose an MP4 or MOV with English speech, up to 60 minutes and 1 GB. Confirm you own it or have permission to use it.",
                   ],
                   [
                     "02",
@@ -1154,7 +1181,9 @@ function App() {
                   [
                     "04",
                     "Export something worth sharing",
-                    "Choose a format and render an MP4 with captions. Clips can be up to three minutes. Download and post through your chosen platform.",
+                    browserProcessing
+                      ? "Choose a format and render a captioned MP4 up to 90 seconds long in this browser. Keep the tab open, then download your clip."
+                      : "Choose a format and render an MP4 with captions. Clips can be up to three minutes. Download and post through your chosen platform.",
                   ],
                 ].map(([n, title, text]) => (
                   <section key={n}>
@@ -1167,7 +1196,9 @@ function App() {
               <div className="info-box">
                 <ShieldCheck size={23} />
                 <p>
-                  This first version saves projects on the server’s local disk.
+                  {browserProcessing
+                    ? "Projects are stored in this browser. Clearing site data removes them. Keep this tab open while processing. "
+                    : "This first version saves projects on the server’s local disk. "}
                   Deleting a project removes its source, transcript, and
                   exports; used processing minutes remain on your account. Cloud
                   accounts support Google, email confirmation, and password
@@ -1298,6 +1329,33 @@ function App() {
                         Preview captions are approximate. Exports split long
                         sentences into shorter lines.
                       </p>
+                      {!!selected.exports?.filter((e) => e.status === "ready")
+                        .length && (
+                        <div className="saved-exports">
+                          <strong>Saved exports</strong>
+                          {selected.exports
+                            .filter((e) => e.status === "ready")
+                            .map((e, i) => (
+                              <button
+                                className="text-button"
+                                key={e.id}
+                                onClick={() =>
+                                  download(
+                                    `/api/projects/${selected.id}/exports/${e.id}/download`,
+                                    `clipforge-${i + 1}.mp4`,
+                                  )
+                                }
+                              >
+                                <Download size={13} />
+                                Clip {i + 1} ·{" "}
+                                {new Date(e.created).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </button>
+                            ))}
+                        </div>
+                      )}
                     </section>
                     <section className="edit-controls">
                       <h2>
@@ -1575,7 +1633,9 @@ function App() {
             setNotice(
               u?.development
                 ? "Welcome to your free local studio. Upload a recording to begin."
-                : "Your workspace is ready. Choose Creator to start processing.",
+                : browserProcessing
+                  ? "Your browser studio is ready. Start with 30 trial minutes in this browser."
+                  : "Your workspace is ready. Choose Creator to start processing.",
             );
           }}
         />

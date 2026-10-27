@@ -1,5 +1,7 @@
 # Vercel + Supabase + hosted video worker
 
+**Optional legacy architecture.** The user's selected deployment is now Vercel-only browser processing. Follow [VERCEL-ONLY.md](VERCEL-ONLY.md) for the current setup; a worker is not required there.
+
 ## Current architecture
 
 - **Vercel:** static React website, styles, browser transcription worker, and auth callback screen.

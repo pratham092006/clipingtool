@@ -75,6 +75,23 @@ test("SRT export is relative to clip and import roundtrips", () => {
   ]);
   assert.throws(() => parseSrt("not subtitles"));
 });
+test("trimming does not squeeze later caption groups into the beginning of a clip", () => {
+  const result = createAss(
+    [
+      {
+        start: 0,
+        end: 10,
+        text: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen",
+      },
+    ],
+    0,
+    2,
+  );
+  assert.equal((result.match(/Dialogue:/g) || []).length, 1);
+  assert.ok(result.includes("one two three four five six seven"));
+  assert.ok(!result.includes("eight nine"));
+  assert.ok(result.includes("0:00:02.00"));
+});
 test("short recordings produce a reviewable candidate instead of invented extra clips", () => {
   const clips = suggestClips(
     [{ start: 0, end: 4, text: "A short thought." }],
