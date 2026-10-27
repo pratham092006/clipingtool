@@ -1,0 +1,65 @@
+export function validateSegments(segments, duration) {
+  if (!Array.isArray(segments) || segments.length === 0 || segments.length > 20000) throw new Error('A timestamped transcript is required.');
+  let previous = 0;
+  return segments.map(s => {
+    const start = Number(s.start), end = Number(s.end), text = String(s.text ?? '').trim();
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < previous || end <= start || end > duration + 1 || text.length > 2000 || !text) throw new Error('The transcript contains invalid timestamps or text.');
+    previous = start;
+    return { start, end: Math.min(end, duration), text };
+  });
+}
+
+// Transparent, deterministic selection on AI-generated speech. Not a virality prediction.
+export function suggestClips(segments, duration, target = 45, count = 5) {
+  const candidates = [];
+  for (let i = 0; i < segments.length; i++) {
+    const start = segments[i].start;
+    const selected = [];
+    let best;
+    for (let j = i; j < Math.min(segments.length,i+300); j++) {
+      if (segments[j].end - start > target + 15) break;
+      selected.push(segments[j]);
+      const length = segments[j].end - start;
+      if (length < Math.min(15, duration * .8)) continue;
+      const text = selected.map(s => s.text).join(' ').trim();
+      const hook = /\b(why|how|secret|mistake|imagine|never|best|learn|because|actually|first|important)\b/i.test(selected[0].text);
+      const complete = /[.!?]["']?$/.test(segments[j].text);
+      const score = 50 + (hook ? 16 : 0) + (complete ? 14 : 0) - Math.abs(length - target) * .45 + Math.min(text.split(/\s+/).length / 20, 5);
+      if(!best||score>best.score)best={ start, end: segments[j].end, text, score, reason: hook ? 'A clear opening with an idea worth exploring.' : complete ? 'A complete thought with a natural ending.' : 'A focused passage to review and refine.' };
+    }
+    if(best)candidates.push(best);
+  }
+  candidates.sort((a,b) => b.score - a.score);
+  const chosen = [];
+  for (const c of candidates) {
+    if (chosen.some(p => Math.max(0, Math.min(p.end,c.end) - Math.max(p.start,c.start)) > Math.min(p.end-p.start,c.end-c.start) * .25)) continue;
+    chosen.push(c);
+    if (chosen.length >= count) break;
+  }
+  if (!chosen.length && segments.length) chosen.push({ start: segments[0].start, end: Math.min(duration, segments.at(-1).end), text: segments.map(s=>s.text).join(' '), score: 40, reason: 'Short source: review the full passage.' });
+  return chosen.map((c,i) => ({ ...c, id: `clip-${i+1}`, title: c.text.split(/\s+/).slice(0,9).join(' ').replace(/[,:;]$/, '') + (c.text.split(/\s+/).length > 9 ? '…' : ''), score: Math.min(99,Math.round(c.score)) }));
+}
+
+export function assTime(seconds) {
+  const cs = Math.round(Math.max(0,seconds)*100);
+  return `${Math.floor(cs/360000)}:${String(Math.floor(cs/6000)%60).padStart(2,'0')}:${String(Math.floor(cs/100)%60).padStart(2,'0')}.${String(cs%100).padStart(2,'0')}`;
+}
+export function safeCaption(text) { return String(text).replace(/[\\{}]/g,'').replace(/\r?\n/g,'\\N'); }
+export function createAss(segments, start, end, style = 'clean', format = 'vertical') {
+  const [w,h] = format === 'square' ? [1080,1080] : format === 'landscape' ? [1920,1080] : [1080,1920];
+  const size = style === 'bold' ? 70 : 56;
+  const color = style === 'bold' ? '&H0045F5D9' : '&H00FFFFFF';
+  const header = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${w}\nPlayResY: ${h}\nWrapStyle: 0\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,${size},${color},&H00FFFFFF,&H00101018,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,2,85,85,${Math.round(h*.16)},1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+  const events = [];
+  for (const s of segments.filter(s=>s.end>start && s.start<end)) {
+    const words=s.text.split(/\s+/), groups=[];
+    for(let i=0;i<words.length;i+=7) groups.push(words.slice(i,i+7).join(' '));
+    const left=Math.max(start,s.start), right=Math.min(end,s.end);
+    groups.forEach((text,i)=>events.push(`Dialogue: 0,${assTime(left-start+(right-left)*i/groups.length)},${assTime(left-start+(right-left)*(i+1)/groups.length)},Default,,0,0,0,,${safeCaption(text)}`));
+  }
+  return header+events.join('\n');
+}
+export function toSrt(segments, start=0, end=Infinity) {
+  const time = n => { const ms=Math.round(Math.max(0,n)*1000);return `${String(Math.floor(ms/3600000)).padStart(2,'0')}:${String(Math.floor(ms/60000)%60).padStart(2,'0')}:${String(Math.floor(ms/1000)%60).padStart(2,'0')},${String(ms%1000).padStart(3,'0')}`; };
+  return segments.filter(s=>s.end>start&&s.start<end).map((s,i)=>`${i+1}\n${time(Math.max(start,s.start)-start)} --> ${time(Math.min(end,s.end)-start)}\n${s.text}\n`).join('\n');
+}
