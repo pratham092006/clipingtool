@@ -18,6 +18,9 @@ export const supabase = managedAuth
     })
   : null;
 const backend = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+export const browserProcessing =
+  import.meta.env.VITE_PROCESSING_MODE === "browser" ||
+  (import.meta.env.PROD && !backend);
 if (backend) {
   const parsed = new URL(backend);
   if (
@@ -33,7 +36,8 @@ if (backend) {
       "VITE_API_BASE_URL must be a worker origin without a path, password, or query.",
     );
 }
-export const apiUrl = (route) => backend + route;
+export const apiUrl = (route) =>
+  route.startsWith("blob:") ? route : backend + route;
 export async function authProviders() {
   if (!supabase) return { google: false };
   const response = await fetch(`${url}/auth/v1/settings`, {
@@ -51,6 +55,10 @@ export async function authHeaders() {
   return session ? { Authorization: `Bearer ${session.access_token}` } : {};
 }
 export async function apiFetch(route, options = {}) {
+  if (browserProcessing && /^\/api\/projects(?:\/|$)/.test(route)) {
+    const { browserResponse } = await import("./browser-projects.js");
+    return browserResponse(route, options, await currentAccount());
+  }
   return fetch(apiUrl(route), {
     ...options,
     credentials: backend ? "omit" : "same-origin",
@@ -98,25 +106,50 @@ export async function downloadFile(route, filename) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
 }
-export async function currentAccount() {
-  if (!supabase) return api("/api/me");
+let cachedAccount;
+export async function currentAccount({ refresh = false } = {}) {
+  async function decorate(account) {
+    if (!account || !browserProcessing) return account;
+    const { localUsage } = await import("./browser-projects.js");
+    const used = await localUsage(account.id);
+    const limit = account.active ? 150 : 30;
+    return {
+      ...account,
+      minutesUsed: used,
+      minutesLimit: limit,
+      canProcess: used < limit,
+      processingMode: "browser",
+    };
+  }
+  if (!supabase) return decorate(await api("/api/me"));
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session) return null;
+  if (!session) {
+    cachedAccount = null;
+    return null;
+  }
+  if (
+    !refresh &&
+    cachedAccount?.value.id === session.user.id &&
+    cachedAccount.expires > Date.now()
+  )
+    return decorate(cachedAccount.value);
   try {
-    return await api("/api/me");
+    const value = await api("/api/me");
+    cachedAccount = { value, expires: Date.now() + 60000 };
+    return await decorate(value);
   } catch (e) {
-    return {
+    return decorate({
       id: session.user.id,
       email: session.user.email,
       active: false,
       development: false,
       minutesUsed: 0,
-      minutesLimit: 150,
+      minutesLimit: 30,
       identityOnly: true,
       connectionError: e.message,
-    };
+    });
   }
 }
 let bootstrap;
@@ -149,6 +182,7 @@ export function initializeIdentity() {
   return bootstrap;
 }
 export async function signOut() {
+  cachedAccount = null;
   if (supabase) {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;

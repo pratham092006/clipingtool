@@ -2,6 +2,8 @@
 
 A working first version of an AI-assisted clipping studio, with a **USD $20/month Creator plan** and a **free local development mode**. Built for the US creator market.
 
+**Current direction: Vercel only.** Follow [VERCEL-ONLY.md](docs/VERCEL-ONLY.md). Video processing and media storage now run in the browser, with Supabase sign-in and lightweight Vercel account/billing functions. No hosted worker is required. Initial browser limits are 100 MB / 15 minutes per source and 90 seconds per export. Usage counters are advisory browser state, not a secure paid-credit ledger; complete that design before a commercial launch. The Node/Docker notes below describe the optional legacy server mode.
+
 **Deployment update:** The app now supports Supabase Google/email authentication, email confirmation and password recovery, a Vercel-hosted website, and a separate Docker worker. Follow [the current deployment guide](docs/DEPLOYMENT.md) for cloud setup; it supersedes the older local-only deployment notes below. Managed sign-in requires the same Supabase project settings on the website and worker. Production requires managed authentication, HTTPS, and a media-signing secret; it can start without Stripe, but paid processing remains locked.
 
 ## What works
