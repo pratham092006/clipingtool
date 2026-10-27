@@ -2,6 +2,8 @@
 
 A working first version of an AI-assisted clipping studio, with a **USD $20/month Creator plan** and a **free local development mode**. Built for the US creator market.
 
+**Deployment update:** The app now supports Supabase Google/email authentication, email confirmation and password recovery, a Vercel-hosted website, and a separate Docker worker. Follow [the current deployment guide](docs/DEPLOYMENT.md) for cloud setup; it supersedes the older local-only deployment notes below. Managed sign-in requires the same Supabase project settings on the website and worker. Production requires managed authentication, HTTPS, and a media-signing secret; it can start without Stripe, but paid processing remains locked.
+
 ## What works
 
 - Email/password accounts with hashed passwords and server-side sessions.
@@ -71,7 +73,7 @@ This is an **alpha**, not a launch-ready subscription business:
 - The fast Whisper model is useful for previews but needs human correction. No benchmark supports the full PRD's quality/performance targets yet. Transcription runs in the current tab and can stop if the tab closes.
 - The upload endpoint is not resumable. Original recordings remain local to this server, but captions/transcription models are downloaded from third-party model/CDN hosts. Google Fonts is used for typography.
 - A single worker processes one upload-preparation or render job at a time. Use one server instance with persistent disk; multiple replicas sharing this SQLite file are unsupported. Distributed jobs and object storage are future work.
-- Add email verification, password recovery, account deletion, automated retention, legal/privacy documentation, backups and restore tests, abuse controls, and security/operational review before public launch.
+- Supabase email verification and password recovery flows are implemented; complete their live provider/redirect/SMTP setup and validation. Add account deletion, automated retention, legal/privacy documentation, backups and restore tests, abuse controls, and security/operational review before public launch.
 - Persistent storage has no automated expiry yet. Delete projects explicitly. Data backups, if you make them, need their own deletion policy.
 - Saved edits and project transcripts persist; individual edited clip ranges and export-option selections currently live in the open browser session. Export history is stored server-side, but the UI presents the current export only.
 - Performance and device compatibility require testing on representative real recordings. Review source-context accuracy, names, crop quality, and captions before posting.
