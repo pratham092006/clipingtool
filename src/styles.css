@@ -2415,3 +2415,32 @@ footer > span:last-child {
     flex-basis: 70%;
   }
 }
+.moment-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid #dedfea;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 0 0 14px;
+  color: #737b92;
+}
+.moment-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  font: inherit;
+  background: transparent;
+  color: #252637;
+}
+.moment-search:focus-within {
+  outline: 2px solid #9b86ee;
+  outline-offset: 2px;
+}
+.moment-search-empty {
+  color: #737b92;
+  font-size: 14px;
+  margin: 8px 0 18px;
+}
