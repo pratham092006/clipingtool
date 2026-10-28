@@ -34,6 +34,7 @@ import {
   Cloud,
 } from "lucide-react";
 import { parseSrt } from "./subtitles.js";
+import { fetchVideoLink } from "./video-link.js";
 import "./styles.css";
 import AuthModal from "./components/AuthModal.jsx";
 import CloudLibrary from "./components/CloudLibrary.jsx";
@@ -287,6 +288,30 @@ function App() {
     } finally {
       setBusy("");
       if (input.current) input.current.value = "";
+    }
+  }
+  async function importLink() {
+    if (!requireUser()) return;
+    if (!rights) {
+      setError("Confirm your permission to use this video first.");
+      return;
+    }
+    if (!user.active && !user.canProcess) {
+      navigate("billing");
+      return;
+    }
+    setError("");
+    setBusy("Getting your video from the link…");
+    try {
+      const file = await fetchVideoLink(link, {
+        onProgress: (percent) =>
+          setBusy(`Getting your video from the link · ${percent}%`),
+      });
+      await uploadFile(file);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy("");
     }
   }
   async function transcribe(project) {
@@ -770,13 +795,13 @@ function App() {
                           id="video-link"
                           value={link}
                           onChange={(e) => setLink(e.target.value)}
-                          placeholder="https://youtube.com/watch?v=…"
+                          placeholder="https://example.com/video.mp4"
                         />
                       </div>
                       <p>
-                        YouTube, Kick, and other platform imports are coming
-                        after authorized access is available. Upload your
-                        original recording to start today.
+                        Use a direct HTTPS link to an MP4 or MOV that permits
+                        browser access. YouTube and Kick page links are not
+                        supported yet.
                       </p>
                       <button
                         className="text-button"
@@ -816,9 +841,7 @@ function App() {
                     disabled={!!busy}
                     onClick={() => {
                       if (sourceTab === "link") {
-                        setError(
-                          "Link importing is not available yet. Upload your original video file.",
-                        );
+                        importLink();
                         return;
                       }
                       if (pendingUpload.current) {
