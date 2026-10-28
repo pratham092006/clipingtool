@@ -1,3 +1,36 @@
+export function timedCaptionWords(segment) {
+  if (
+    !Array.isArray(segment.words) ||
+    !segment.words.length ||
+    segment.words.length > 100
+  )
+    return [];
+  let previous = -Infinity;
+  const words = [];
+  for (const word of segment.words) {
+    const start = Number(word.start),
+      end = Number(word.end),
+      text = String(word.text || "").trim();
+    if (
+      !text ||
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < previous ||
+      start < segment.start ||
+      end > segment.end ||
+      end <= start
+    )
+      return [];
+    previous = start;
+    words.push({ start, end, text });
+  }
+  return words
+    .map((w) => w.text)
+    .join(" ")
+    .replace(/\s+/g, " ") === segment.text.trim().replace(/\s+/g, " ")
+    ? words
+    : [];
+}
 export function validateSegments(segments, duration) {
   if (
     !Array.isArray(segments) ||
@@ -21,7 +54,9 @@ export function validateSegments(segments, duration) {
     )
       throw new Error("The transcript contains invalid timestamps or text.");
     previous = start;
-    return { start, end: Math.min(end, duration), text };
+    const segment = { start, end: Math.min(end, duration), text };
+    const words = timedCaptionWords({ ...segment, words: s.words });
+    return words.length ? { ...segment, words } : segment;
   });
 }
 
@@ -133,6 +168,18 @@ export function createAss(
   const header = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${w}\nPlayResY: ${h}\nWrapStyle: 0\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,${size},${color},&H00FFFFFF,&H00101018,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,2,85,85,${Math.round(h * 0.16)},1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
   const events = [];
   for (const s of segments.filter((s) => s.end > start && s.start < end)) {
+    const aligned = style === "wordpop" ? timedCaptionWords(s) : [];
+    if (aligned.length) {
+      for (const word of aligned) {
+        const left = Math.max(start, word.start),
+          right = Math.min(end, word.end);
+        if (right > left)
+          events.push(
+            `Dialogue: 0,${assTime(left - start)},${assTime(right - start)},Default,,0,0,0,,${safeCaption(word.text)}`,
+          );
+      }
+      continue;
+    }
     const words = s.text.split(/\s+/),
       groups = [];
     const groupSize = style === "wordpop" ? 1 : 7;
