@@ -79,12 +79,16 @@ export async function api(route, options = {}) {
     });
   } catch {
     throw new Error(
-      "The video worker is unreachable. Check the worker URL and hosting status.",
+      browserProcessing
+        ? "The website service is unreachable. Check your connection and try again."
+        : "The video worker is unreachable. Check the worker URL and hosting status.",
     );
   }
   if (!response.headers.get("content-type")?.includes("application/json"))
     throw new Error(
-      "The video worker is not connected to this website yet. Complete the deployment setup first.",
+      browserProcessing
+        ? "The website service returned an unexpected response. Refresh and try again."
+        : "The video worker is not connected to this website yet. Complete the deployment setup first.",
     );
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "Please try again.");

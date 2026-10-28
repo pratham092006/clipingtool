@@ -2328,3 +2328,90 @@ footer > span:last-child {
 .auth-modal .auth-message .secondary {
   font-size: 11px;
 }
+.cloud-library {
+  margin-top: 32px;
+  padding: 24px;
+  background: white;
+  border: 1px solid var(--line, #e3e5ee);
+  border-radius: 18px;
+}
+.cloud-library .section-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cloud-library > p {
+  color: #737b92;
+  line-height: 1.5;
+}
+.cloud-connected {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #3c734e;
+  margin: 18px 0;
+}
+.cloud-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  background: #f6f7fb;
+  border-radius: 12px;
+  color: #69718a;
+}
+.cloud-asset-list article {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid #ececf3;
+}
+.cloud-asset-list article > div {
+  flex: 1;
+  min-width: 0;
+}
+.cloud-asset-list strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.cloud-asset-list small {
+  display: block;
+  color: #737b92;
+  margin-top: 5px;
+}
+.project-cloud-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 22px;
+  padding: 14px 18px;
+  border: 1px solid #e3e5ee;
+  background: white;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.project-cloud-status span {
+  flex: 1;
+}
+.saved-export-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.saved-export-row small {
+  color: #3c734e;
+}
+@media (max-width: 700px) {
+  .cloud-asset-list article,
+  .project-cloud-status,
+  .saved-export-row {
+    flex-wrap: wrap;
+  }
+  .cloud-library {
+    padding: 16px;
+  }
+  .cloud-asset-list article > div {
+    flex-basis: 70%;
+  }
+}

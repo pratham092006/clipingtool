@@ -26,11 +26,12 @@ function serialize(p, jobs = []) {
     ...result,
     exports: jobs
       .filter((e) => e.projectId === p.id && e.owner === p.owner)
-      .map(({ id, status, created, error }) => ({
+      .map(({ id, status, created, error, cloud }) => ({
         id,
         status,
         created,
         error,
+        cloud,
       })),
     assets: {
       video: asset(p, "video", source),
@@ -103,6 +104,12 @@ export async function browserResponse(route, options, user) {
         clips: [],
       };
       await writeRecord("projects", p);
+      const { backupIfConnected } = await import("./cloudinary-storage.js");
+      p.cloud = await backupIfConnected(file, {
+        projectId: p.id,
+        kind: "source",
+      });
+      await writeRecord("projects", p);
       return json(serialize(p), 201);
     }
     const p = await ownedProject(owner, parts[2]);
@@ -162,9 +169,21 @@ export async function browserResponse(route, options, user) {
       await writeRecord("exports", job);
       activeJobs.add(job.id);
       renderBrowserClip(p, JSON.parse(options.body))
-        .then((blob) =>
-          writeRecord("exports", { ...job, blob, status: "ready" }),
-        )
+        .then(async (blob) => {
+          await writeRecord("exports", { ...job, blob, status: "rendering" });
+          const { backupIfConnected } = await import("./cloudinary-storage.js");
+          const cloud = await backupIfConnected(blob, {
+            projectId: p.id,
+            kind: "export",
+            exportId: job.id,
+          });
+          return writeRecord("exports", {
+            ...job,
+            blob,
+            cloud,
+            status: "ready",
+          });
+        })
         .catch((e) =>
           writeRecord("exports", {
             ...job,
