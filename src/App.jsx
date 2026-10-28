@@ -31,10 +31,12 @@ import {
   MonitorPlay,
   Search,
   Volume2,
+  Cloud,
 } from "lucide-react";
 import { parseSrt } from "./subtitles.js";
 import "./styles.css";
 import AuthModal from "./components/AuthModal.jsx";
+import CloudLibrary from "./components/CloudLibrary.jsx";
 import {
   api,
   apiFetch,
@@ -80,6 +82,12 @@ function App() {
     poll = useRef(null),
     pendingUpload = useRef(null),
     uploadRequest = useRef(null);
+  useEffect(() => {
+    const progress = (event) => setBusy(event.detail);
+    window.addEventListener("clipforge:storage-progress", progress);
+    return () =>
+      window.removeEventListener("clipforge:storage-progress", progress);
+  }, []);
   useEffect(() => {
     let mounted = true;
     initializeIdentity()
@@ -135,6 +143,53 @@ function App() {
     setSelected(null);
     setMobile(false);
     setError("");
+  }
+  async function backupToCloud(project, exportId) {
+    setBusy("Saving a private cloud copy…");
+    setError("");
+    try {
+      const storage = await import("./cloudinary-storage.js");
+      const store = await import("./project-store.js");
+      if (!(await storage.cloudStatus(true)).connected)
+        throw new Error(
+          "Cloudinary is awaiting its account connection in Vercel.",
+        );
+      const record = exportId
+        ? await store.readRecord("exports", exportId)
+        : await store.ownedProject(project.id, user.id);
+      if (
+        !record ||
+        record.owner !== user.id ||
+        (exportId && record.projectId !== project.id)
+      )
+        throw new Error("This video is unavailable in your browser.");
+      const saved = await storage.uploadCloudVideo(
+        exportId ? record.blob : record.source,
+        {
+          projectId: project.id,
+          kind: exportId ? "export" : "source",
+          exportId,
+        },
+        (percent) => setBusy(`Saving a private cloud copy · ${percent}%`),
+      );
+      await store.writeRecord(exportId ? "exports" : "projects", {
+        ...record,
+        cloud: { ...saved, state: "stored" },
+      });
+      const items = await loadProjects();
+      const updated = items?.find((p) => p.id === project.id);
+      if (updated)
+        setSelected((previous) =>
+          previous?.id === project.id
+            ? { ...previous, cloud: updated.cloud, exports: updated.exports }
+            : previous,
+        );
+      setNotice("Private video backup saved to Cloudinary.");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy("");
+    }
   }
   function requireUser() {
     if (user) return true;
@@ -308,7 +363,9 @@ function App() {
   async function removeProject(project) {
     if (
       !confirm(
-        `Delete “${project.name}” and all of its video files? Processing minutes already used are not refunded.`,
+        browserProcessing
+          ? `Delete “${project.name}” from this browser? Cloudinary copies remain in your cloud library. Processing minutes are not refunded.`
+          : `Delete “${project.name}” and all of its video files? Processing minutes already used are not refunded.`,
       )
     )
       return;
@@ -701,7 +758,7 @@ function App() {
                       </p>
                       <span className="private-note">
                         <ShieldCheck size={13} />
-                        Your videos stay in your private workspace
+                        Private workspace · cloud backups when connected
                       </span>
                     </div>
                   ) : (
@@ -974,6 +1031,9 @@ function App() {
               )}
             </>
           )}
+          {view === "projects" && browserProcessing && (
+            <CloudLibrary user={user} busy={busy} />
+          )}
           {view === "styles" && (
             <>
               <div className="simple-heading">
@@ -1135,7 +1195,7 @@ function App() {
                   </button>
                   <div className="small-print">
                     {browserProcessing
-                      ? "Videos stay in this browser. Up to 10 projects, 10 exports per project, and 90 seconds per clip. Clearing site data removes recordings, exports, and the browser usage counter."
+                      ? "Processing and editing projects stay in this browser. Connected Cloudinary storage backs up videos separately. Up to 10 local projects, 10 exports per project, and 90 seconds per clip. Clearing site data removes local files and the browser usage counter."
                       : "Local storage: up to 3 hours of source video and 20 exports per project. Processing is limited by your hardware."}
                   </div>
                   {user?.billingConfigured && (
@@ -1165,7 +1225,7 @@ function App() {
                     "01",
                     "Upload your recording",
                     browserProcessing
-                      ? "Choose an MP4 or MOV with English speech, up to 100 MB and 15 minutes. Your recording stays in this browser."
+                      ? "Choose an MP4 or MOV with English speech, up to 100 MB and 15 minutes. When Cloudinary is connected, your recording also gets a private cloud backup."
                       : "Choose an MP4 or MOV with English speech, up to 60 minutes and 1 GB. Confirm you own it or have permission to use it.",
                   ],
                   [
@@ -1197,14 +1257,15 @@ function App() {
                 <ShieldCheck size={23} />
                 <p>
                   {browserProcessing
-                    ? "Projects are stored in this browser. Clearing site data removes them. Keep this tab open while processing. "
+                    ? "Editing projects are stored in this browser. Cloudinary backups contain video files, not transcripts or editing sessions. Clearing site data removes local projects. Keep this tab open while processing. "
                     : "This first version saves projects on the server’s local disk. "}
-                  Deleting a project removes its source, transcript, and
-                  exports; used processing minutes remain on your account. Cloud
-                  accounts support Google, email confirmation, and password
-                  recovery after Supabase setup. Public launch still needs
-                  connected services, retention automation, and operational
-                  review.
+                  Deleting a project removes its local source, transcript, and
+                  exports. Cloudinary copies are deleted separately in My
+                  projects; used processing minutes remain on your account.
+                  Cloud accounts support Google, email confirmation, and
+                  password recovery after Supabase setup. Public launch still
+                  needs connected services, retention automation, and
+                  operational review.
                 </p>
               </div>
             </>
@@ -1247,6 +1308,27 @@ function App() {
                   )}
                 </div>
               </div>
+              {browserProcessing && (
+                <div className="project-cloud-status">
+                  <Cloud size={17} />
+                  <span>
+                    {selected.cloud?.state === "stored"
+                      ? "Original video backed up privately to Cloudinary."
+                      : selected.cloud?.state === "failed"
+                        ? "Cloud backup failed. Your video is saved in this browser."
+                        : "Original video saved in this browser."}
+                  </span>
+                  {selected.cloud?.state !== "stored" && (
+                    <button
+                      className="secondary"
+                      disabled={!!busy}
+                      onClick={() => backupToCloud(selected)}
+                    >
+                      Save cloud copy
+                    </button>
+                  )}
+                </div>
+              )}
               {!clip ? (
                 <div className="large-empty">
                   <Film size={42} />
@@ -1336,23 +1418,39 @@ function App() {
                           {selected.exports
                             .filter((e) => e.status === "ready")
                             .map((e, i) => (
-                              <button
-                                className="text-button"
-                                key={e.id}
-                                onClick={() =>
-                                  download(
-                                    `/api/projects/${selected.id}/exports/${e.id}/download`,
-                                    `clipforge-${i + 1}.mp4`,
-                                  )
-                                }
-                              >
-                                <Download size={13} />
-                                Clip {i + 1} ·{" "}
-                                {new Date(e.created).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              </button>
+                              <div className="saved-export-row" key={e.id}>
+                                <button
+                                  className="text-button"
+                                  onClick={() =>
+                                    download(
+                                      `/api/projects/${selected.id}/exports/${e.id}/download`,
+                                      `clipforge-${i + 1}.mp4`,
+                                    )
+                                  }
+                                >
+                                  <Download size={13} />
+                                  Clip {i + 1} ·{" "}
+                                  {new Date(e.created).toLocaleTimeString([], {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                </button>
+                                {browserProcessing &&
+                                  (e.cloud?.state === "stored" ? (
+                                    <small>Cloud backup saved</small>
+                                  ) : (
+                                    <button
+                                      className="text-button"
+                                      disabled={!!busy}
+                                      onClick={() =>
+                                        backupToCloud(selected, e.id)
+                                      }
+                                    >
+                                      <Cloud size={13} />
+                                      Save cloud copy
+                                    </button>
+                                  ))}
+                              </div>
                             ))}
                         </div>
                       )}

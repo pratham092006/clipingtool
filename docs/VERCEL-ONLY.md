@@ -7,13 +7,14 @@ This is the current deployment design. No VPS, Railway, Render, persistent Node 
 - Vercel serves the website, the FFmpeg WebAssembly runtime, and small account/billing functions.
 - Supabase handles email/password, email confirmation, password reset, and Google sign-in after its provider is configured.
 - The visitor's browser decodes audio, transcribes speech, suggests clips, renders captions into MP4s, and stores recordings/exports in IndexedDB. Video files are not uploaded to Vercel or Supabase.
+- Optional Cloudinary storage backs up originals and finished clips directly from the browser using authenticated delivery. The server signs uploads and temporary downloads after verifying Supabase identity. See the README's Cloudinary setup section. Editing metadata remains browser-local.
 - Stripe, when connected, is the subscription source of truth. The account function verifies the Supabase access token and reads subscriptions from Stripe; a checkout redirect does not grant paid access.
 
 ## Initial limits
 
 Use a recent desktop Chrome or Edge browser. Recordings must be MP4/MOV files the browser can decode, with a maximum of **100 MB and 15 minutes**. Exports can be **up to 90 seconds**, in vertical 1080 × 1920, square 1080 × 1080, or landscape 1920 × 1080. Keep the tab open during transcription and export. Mobile and low-memory computers may fail on large recordings; start with a short file.
 
-This version allows 10 projects per browser/account and 10 saved exports per project. Download important recordings and clips. They do not sync across devices, and clearing browser data removes them. Private/incognito browsing may not retain files after closing.
+This version allows 10 projects per browser/account and 10 saved exports per project. Download important recordings and clips. Editing sessions do not sync across devices, and clearing browser data removes local files. Connected Cloudinary backups can be downloaded separately from My projects. Private/incognito browsing may not retain local files after closing.
 
 The alpha offers 30 trial source minutes per UTC calendar month in a browser. An active USD $20/month Creator subscription displays 150 minutes. **These usage counters and processing controls are browser-side, can be reset or modified, and are not a secure server-enforced paywall or billing ledger.** A persistent, server-authorized usage ledger is required before selling a strictly metered service. Browser-side processing code cannot provide a strong paywall by itself. Do not describe the alpha as having server-enforced credits.
 

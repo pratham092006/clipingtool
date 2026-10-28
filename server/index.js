@@ -25,6 +25,7 @@ import { prepareMedia, renderMedia } from "./media.js";
 import { suggestClips, validateSegments, toSrt } from "./clips.js";
 import { createIdentityVerifier } from "./managed-auth.js";
 import { createMediaSigner } from "./media-access.js";
+import { createCloudinaryHandler } from "../cloud/cloudinary.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const production =
@@ -151,6 +152,26 @@ app.post(
   },
 );
 app.use(express.json({ limit: "4mb" }));
+const cloudMedia = createCloudinaryHandler({
+  env: { ...process.env, APP_URL: appUrl },
+});
+app.all("/api/media/cloudinary", async (req, res, next) => {
+  try {
+    const response = await cloudMedia(
+      new Request(new URL(req.originalUrl, appUrl), {
+        method: req.method,
+        headers: req.headers,
+        ...(req.method === "GET" || req.method === "HEAD"
+          ? {}
+          : { body: JSON.stringify(req.body) }),
+      }),
+    );
+    response.headers.forEach((value, name) => res.setHeader(name, value));
+    res.status(response.status).send(await response.text());
+  } catch (error) {
+    next(error);
+  }
+});
 app.use("/api", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   if (

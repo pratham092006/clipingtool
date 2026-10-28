@@ -2,7 +2,7 @@
 
 A working first version of an AI-assisted clipping studio, with a **USD $20/month Creator plan** and a **free local development mode**. Built for the US creator market.
 
-**Current direction: Vercel only.** Follow [VERCEL-ONLY.md](docs/VERCEL-ONLY.md). Video processing and media storage now run in the browser, with Supabase sign-in and lightweight Vercel account/billing functions. No hosted worker is required. Initial browser limits are 100 MB / 15 minutes per source and 90 seconds per export. Usage counters are advisory browser state, not a secure paid-credit ledger; complete that design before a commercial launch. The Node/Docker notes below describe the optional legacy server mode.
+**Current direction: Vercel only.** Follow [VERCEL-ONLY.md](docs/VERCEL-ONLY.md). Video processing and editing projects run in the browser, with optional private Cloudinary video backups, Supabase sign-in, and lightweight Vercel account/billing/storage functions. No hosted worker is required. Initial browser limits are 100 MB / 15 minutes per source and 90 seconds per export. Usage counters are advisory browser state, not a secure paid-credit ledger; complete that design before a commercial launch. The Node/Docker notes below describe the optional legacy server mode.
 
 **Deployment update:** The app now supports Supabase Google/email authentication, email confirmation and password recovery, a Vercel-hosted website, and a separate Docker worker. Follow [the current deployment guide](docs/DEPLOYMENT.md) for cloud setup; it supersedes the older local-only deployment notes below. Managed sign-in requires the same Supabase project settings on the website and worker. Production requires managed authentication, HTTPS, and a media-signing secret; it can start without Stripe, but paid processing remains locked.
 
@@ -93,3 +93,19 @@ docs/                Product and launch planning
 ```
 
 FFmpeg is supplied by `ffmpeg-static`; `FFMPEG_PATH` can point to your own compatible binary. If redistributing binaries, review the exact FFmpeg build's license and all dependency/model licenses first. No software license has been selected for this repository's own code.
+
+## Cloudinary backups on Vercel
+
+The browser studio can back up source videos and rendered MP4 clips to Cloudinary while keeping transcription and rendering in the browser. Set these **server-only** Vercel variables, then deploy:
+
+- `CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET` (sensitive; never prefix it with `VITE_`)
+
+`APP_URL` must match the production website origin. Rotate any secret shared in chat before saving its replacement in Vercel. No unsigned upload preset is required.
+
+Signed-in users upload directly to Cloudinary using signed, fixed asset IDs under their own account namespace. Videos use authenticated delivery. The My projects cloud library offers temporary private downloads and explicit deletion. Source videos and completed exports back up automatically when connected; existing local videos have a Save cloud copy button. A failed backup preserves the local result. Deleting a local project leaves its cloud copies; delete those separately in the cloud library.
+
+Cloud backups contain video files only. Transcripts, edits, project metadata, and the advisory usage counter remain browser-local. Download a cloud original and upload it again to start a new editing session on another device. Keep the tab open during uploads. Cloudinary storage and bandwidth quotas apply; this integration does not guarantee free operation.
+
+The browser checks a 100 MB file limit and the server deletes oversized files during confirmation. A signed upload ticket cannot enforce a trustworthy total size or paid storage allowance before upload. Add durable server-side quotas, rate limits, reconciliation of abandoned uploads, and retention before opening paid storage to the public.
