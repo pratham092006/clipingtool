@@ -1,4 +1,5 @@
 import { createAss } from "../shared/clips.js";
+import { trackExpression } from "./face-track.js";
 export const MAX_BYTES = 100 * 1024 * 1024;
 export const MAX_DURATION = 15 * 60;
 export async function inspectVideo(file) {
@@ -173,7 +174,10 @@ export async function renderBrowserClip(project, options) {
         : options.format === "landscape"
           ? [1920, 1080]
           : [1080, 1920];
-    let filter = `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:(iw-ow)*${options.focus / 100}:(ih-oh)/2,setsar=1`;
+    const focusExpression = options.track?.length
+      ? trackExpression(options.track)
+      : String(options.focus / 100);
+    let filter = `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:'(iw-ow)*(${focusExpression})':(ih-oh)/2,setsar=1`;
     if (options.captions) {
       const fontResponse = await fetch("/fonts/NotoSans.ttf");
       if (!fontResponse.ok)

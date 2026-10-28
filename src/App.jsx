@@ -37,6 +37,7 @@ import { parseSrt } from "./subtitles.js";
 import { fetchVideoLink } from "./video-link.js";
 import { findTranscriptMoments } from "./moment-search.js";
 import { timedCaptionWords } from "../shared/clips.js";
+import { analyzeFaceTrack, trackFocusAt } from "./face-track.js";
 import "./styles.css";
 import AuthModal from "./components/AuthModal.jsx";
 import CloudLibrary from "./components/CloudLibrary.jsx";
@@ -77,6 +78,7 @@ function App() {
     [exportJob, setExportJob] = useState(null),
     [format, setFormat] = useState("vertical"),
     [focus, setFocus] = useState(50),
+    [faceTrack, setFaceTrack] = useState(null),
     [captions, setCaptions] = useState(true),
     [playTime, setPlayTime] = useState(0);
   const input = useRef(null),
@@ -448,6 +450,7 @@ function App() {
           end: +clip.end,
           format,
           focus,
+          ...(currentTrack ? { track: currentTrack.points } : {}),
           style,
           captions,
         }),
@@ -489,6 +492,46 @@ function App() {
     (s) => s.start <= playTime && s.end > playTime,
   );
   const currentWords = currentSegment?.text.trim().split(/\s+/) || [];
+  const currentTrack =
+    faceTrack &&
+    selected &&
+    clip &&
+    faceTrack.projectId === selected.id &&
+    faceTrack.start === clip.start &&
+    faceTrack.end === clip.end &&
+    faceTrack.format === format
+      ? faceTrack
+      : null;
+  async function trackFace() {
+    if (!browserProcessing || !selected || !clip) return;
+    setError("");
+    setBusy("Loading face detector…");
+    setFaceTrack(null);
+    setExportJob(null);
+    try {
+      const { ownedProject } = await import("./project-store.js");
+      const project = await ownedProject(user.id, selected.id);
+      const points = await analyzeFaceTrack(
+        project.source,
+        { start: clip.start, end: clip.end, format },
+        (percent) => setBusy(`Tracking face · ${percent}%`),
+      );
+      setFaceTrack({
+        projectId: selected.id,
+        start: clip.start,
+        end: clip.end,
+        format,
+        points,
+      });
+      setNotice("Face tracking ready. Play the clip to review framing.");
+    } catch (e) {
+      setError(
+        e.message || "Face tracking could not start. Use manual framing.",
+      );
+    } finally {
+      setBusy("");
+    }
+  }
   const alignedWords = currentSegment ? timedCaptionWords(currentSegment) : [];
   const currentCaption =
     style === "wordpop" && currentSegment
@@ -1460,7 +1503,9 @@ function App() {
                             )}
                             controls
                             playsInline
-                            style={{ objectPosition: `${focus}% 50%` }}
+                            style={{
+                              objectPosition: `${currentTrack ? trackFocusAt(currentTrack.points, Math.max(0, playTime - clip.start)) * 100 : focus}% 50%`,
+                            }}
                             onLoadedMetadata={(e) => {
                               e.currentTarget.currentTime = clip.start;
                             }}
@@ -1602,6 +1647,25 @@ function App() {
                         <label htmlFor="focus">
                           Horizontal framing <span>{focus}%</span>
                         </label>
+                        {browserProcessing && (
+                          <>
+                            <button
+                              className="secondary"
+                              disabled={!!busy}
+                              onClick={trackFace}
+                            >
+                              <Sparkles size={14} />{" "}
+                              {currentTrack
+                                ? "Re-track face"
+                                : "Auto-track face"}
+                            </button>
+                            <p className="tracking-hint">
+                              {currentTrack
+                                ? "Face tracking active. Moving the slider switches to manual framing."
+                                : "Tracks the largest visible face; review before exporting."}
+                            </p>
+                          </>
+                        )}
                         <input
                           id="focus"
                           type="range"
@@ -1609,6 +1673,7 @@ function App() {
                           max="100"
                           value={focus}
                           onChange={(e) => {
+                            setFaceTrack(null);
                             setFocus(+e.target.value);
                             setExportJob(null);
                           }}

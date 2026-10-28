@@ -16,6 +16,8 @@ Use a recent desktop Chrome or Edge browser. Recordings must be MP4/MOV files th
 
 Direct HTTPS MP4/MOV links can be imported in the browser when the video host permits cross-origin downloads. YouTube and Kick page links are not supported. Only use videos you have permission to use.
 
+The editor's optional Auto-track face button uses Google's MediaPipe face detector in the browser and follows the largest detected face with a moving horizontal crop. It downloads the detector runtime and model on first use. Review the result: small, obscured, multiple, rapidly moving, or off-screen faces may be missed or the wrong face may be followed. Change the timing or format and run tracking again; moving the manual slider turns tracking off. Frame analysis and video processing remain on the device.
+
 This version allows 10 projects per browser/account and 10 saved exports per project. Download important recordings and clips. Editing sessions do not sync across devices, and clearing browser data removes local files. Connected Cloudinary backups can be downloaded separately from My projects. Private/incognito browsing may not retain local files after closing.
 
 The alpha offers 30 trial source minutes per UTC calendar month in a browser. An active USD $20/month Creator subscription displays 150 minutes. **These usage counters and processing controls are browser-side, can be reset or modified, and are not a secure server-enforced paywall or billing ledger.** A persistent, server-authorized usage ledger is required before selling a strictly metered service. Browser-side processing code cannot provide a strong paywall by itself. Do not describe the alpha as having server-enforced credits.

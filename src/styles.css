@@ -2453,3 +2453,9 @@ footer > span:last-child {
   color: #d9f545;
   font-size: 20px;
 }
+.tracking-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #7c8294;
+  margin: 8px 0;
+}
