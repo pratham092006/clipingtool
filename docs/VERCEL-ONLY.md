@@ -14,6 +14,8 @@ This is the current deployment design. No VPS, Railway, Render, persistent Node 
 
 Use a recent desktop Chrome or Edge browser. Recordings must be MP4/MOV files the browser can decode, with a maximum of **100 MB and 15 minutes**. Exports can be **up to 90 seconds**, in vertical 1080 × 1920, square 1080 × 1080, or landscape 1920 × 1080. Keep the tab open during transcription and export. Mobile and low-memory computers may fail on large recordings; start with a short file.
 
+Direct HTTPS MP4/MOV links can be imported in the browser when the video host permits cross-origin downloads. YouTube and Kick page links are not supported. Only use videos you have permission to use.
+
 This version allows 10 projects per browser/account and 10 saved exports per project. Download important recordings and clips. Editing sessions do not sync across devices, and clearing browser data removes local files. Connected Cloudinary backups can be downloaded separately from My projects. Private/incognito browsing may not retain local files after closing.
 
 The alpha offers 30 trial source minutes per UTC calendar month in a browser. An active USD $20/month Creator subscription displays 150 minutes. **These usage counters and processing controls are browser-side, can be reset or modified, and are not a secure server-enforced paywall or billing ledger.** A persistent, server-authorized usage ledger is required before selling a strictly metered service. Browser-side processing code cannot provide a strong paywall by itself. Do not describe the alpha as having server-enforced credits.
