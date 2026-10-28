@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { parseSrt } from "./subtitles.js";
 import { fetchVideoLink } from "./video-link.js";
+import { findTranscriptMoments } from "./moment-search.js";
 import "./styles.css";
 import AuthModal from "./components/AuthModal.jsx";
 import CloudLibrary from "./components/CloudLibrary.jsx";
@@ -71,6 +72,7 @@ function App() {
     [selected, setSelected] = useState(null),
     [clip, setClip] = useState(null),
     [search, setSearch] = useState(""),
+    [momentSearch, setMomentSearch] = useState(""),
     [exportJob, setExportJob] = useState(null),
     [format, setFormat] = useState("vertical"),
     [focus, setFocus] = useState(50),
@@ -379,6 +381,7 @@ function App() {
     return updated;
   }
   function openProject(project) {
+    setMomentSearch("");
     setSelected(project);
     setClip(project.clips[0] || null);
     setView("editor");
@@ -484,6 +487,14 @@ function App() {
   const currentCaption =
     selected?.transcript?.find((s) => s.start <= playTime && s.end > playTime)
       ?.text || "";
+  const searchedMoments = selected
+    ? findTranscriptMoments(
+        selected.transcript,
+        selected.duration,
+        momentSearch,
+        target,
+      )
+    : [];
   const nav = [
     ["home", LayoutDashboard, "Overview"],
     ["projects", FolderOpen, "My projects"],
@@ -1647,14 +1658,49 @@ function App() {
                   </div>
                   <div className="section-title">
                     <h2>
-                      Suggested moments <span>{selected.clips.length}</span>
+                      {momentSearch.trim()
+                        ? "Matching moments"
+                        : "Suggested moments"}{" "}
+                      <span>
+                        {momentSearch.trim()
+                          ? searchedMoments.length
+                          : selected.clips.length}
+                      </span>
                     </h2>
                     <small>
-                      Ranked by transcript cues · review context before posting
+                      {momentSearch.trim()
+                        ? "Search matches spoken words in the transcript"
+                        : "Ranked by transcript cues · review context before posting"}
                     </small>
                   </div>
+                  <div className="moment-search">
+                    <Search size={17} />
+                    <input
+                      aria-label="Search transcript for moments"
+                      placeholder="Find a word or phrase in your video"
+                      value={momentSearch}
+                      onChange={(e) => setMomentSearch(e.target.value)}
+                    />
+                    {momentSearch && (
+                      <button
+                        className="text-button"
+                        onClick={() => setMomentSearch("")}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  {momentSearch.trim() && !searchedMoments.length && (
+                    <p className="moment-search-empty">
+                      No matching words found. Try another phrase or review the
+                      transcript.
+                    </p>
+                  )}
                   <div className="moments-list">
-                    {selected.clips.map((c, i) => (
+                    {(momentSearch.trim()
+                      ? searchedMoments
+                      : selected.clips
+                    ).map((c, i) => (
                       <button
                         key={c.id}
                         disabled={!!busy}
