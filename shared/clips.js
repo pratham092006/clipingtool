@@ -84,10 +84,13 @@ export function suggestClips(segments, duration, target = 45, count = 5) {
   if (!chosen.length && segments.length)
     chosen.push({
       start: segments[0].start,
-      end: Math.min(duration, segments.at(-1).end),
+      end: Math.min(duration, segments.at(-1).end, segments[0].start + 90),
       text: segments.map((s) => s.text).join(" "),
       score: 40,
-      reason: "Short source: review the full passage.",
+      reason:
+        duration <= 90
+          ? "Short source: review the full passage."
+          : "Sparse transcript: review this passage and adjust the timing.",
     });
   return chosen.map((c, i) => ({
     ...c,

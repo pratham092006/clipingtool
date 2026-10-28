@@ -102,3 +102,26 @@ test("short recordings produce a reviewable candidate instead of invented extra 
   assert.equal(clips.length, 1);
   assert.equal(clips[0].end, 4);
 });
+
+test("long sparse transcripts still produce an exportable fallback", () => {
+  const clips = suggestClips(
+    [{ start: 3, end: 300, text: "A long unbroken segment." }],
+    300,
+    45,
+    10,
+  );
+  assert.equal(clips.length, 1);
+  assert.equal(clips[0].start, 3);
+  assert.equal(clips[0].end, 93);
+  assert.match(clips[0].reason, /Sparse transcript/);
+});
+test("long sources can offer up to ten distinct suggestions", () => {
+  const segments = Array.from({ length: 180 }, (_, i) => ({
+    start: i * 5,
+    end: (i + 1) * 5,
+    text: `Why this matters: example ${i}.`,
+  }));
+  const clips = suggestClips(segments, 900, 45, 10);
+  assert.equal(clips.length, 10);
+  for (const clip of clips) assert.ok(clip.end - clip.start <= 90);
+});

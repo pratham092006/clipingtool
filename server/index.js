@@ -575,7 +575,7 @@ app.put(
         segments,
         req.project.duration,
         Number(req.body.target) || 45,
-        5,
+        10,
       );
       db.prepare(
         "UPDATE projects SET transcript=?,clips=?,status=?,charged_period=? WHERE id=?",
