@@ -36,6 +36,7 @@ import {
 import { parseSrt } from "./subtitles.js";
 import { fetchVideoLink } from "./video-link.js";
 import { findTranscriptMoments } from "./moment-search.js";
+import { timedCaptionWords } from "../shared/clips.js";
 import "./styles.css";
 import AuthModal from "./components/AuthModal.jsx";
 import CloudLibrary from "./components/CloudLibrary.jsx";
@@ -488,18 +489,23 @@ function App() {
     (s) => s.start <= playTime && s.end > playTime,
   );
   const currentWords = currentSegment?.text.trim().split(/\s+/) || [];
+  const alignedWords = currentSegment ? timedCaptionWords(currentSegment) : [];
   const currentCaption =
     style === "wordpop" && currentSegment
-      ? currentWords[
-          Math.min(
-            currentWords.length - 1,
-            Math.floor(
-              ((playTime - currentSegment.start) /
-                (currentSegment.end - currentSegment.start)) *
-                currentWords.length,
-            ),
-          )
-        ]
+      ? alignedWords.length
+        ? alignedWords.find(
+            (word) => word.start <= playTime && word.end > playTime,
+          )?.text || ""
+        : currentWords[
+            Math.min(
+              currentWords.length - 1,
+              Math.floor(
+                ((playTime - currentSegment.start) /
+                  (currentSegment.end - currentSegment.start)) *
+                  currentWords.length,
+              ),
+            )
+          ]
       : currentSegment?.text || "";
   const searchedMoments = selected
     ? findTranscriptMoments(
@@ -1473,8 +1479,8 @@ function App() {
                         </div>
                       </div>
                       <p className="preview-hint">
-                        Caption timing is approximate. Word pop estimates each
-                        word's timing from its sentence.
+                        Word Pop uses model word timings when available. Edited
+                        or imported captions use estimated timing.
                       </p>
                       {!!selected.exports?.filter((e) => e.status === "ready")
                         .length && (
