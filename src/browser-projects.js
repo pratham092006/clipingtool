@@ -150,7 +150,7 @@ export async function browserResponse(route, options, user) {
       const saved = await saveTranscriptAndUsage(
         p,
         segments,
-        suggestClips(segments, p.duration, target, 5),
+        suggestClips(segments, p.duration, target, 10),
         limit,
       );
       return json(serialize(saved));
