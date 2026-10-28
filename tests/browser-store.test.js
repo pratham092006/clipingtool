@@ -101,6 +101,14 @@ test("saved browser exports can be recovered and interrupted jobs stop hanging",
     status: "rendering",
     created: 3,
   });
+  await writeRecord("exports", {
+    id: "backup-interrupted",
+    owner: user.id,
+    projectId: project.id,
+    status: "rendering",
+    created: 4,
+    blob: new Blob(["recovered video"]),
+  });
   const listed = await (
     await browserResponse("/api/projects", {}, user)
   ).json();
@@ -109,6 +117,17 @@ test("saved browser exports can be recovered and interrupted jobs stop hanging",
     listed[0].exports.find((e) => e.id === "interrupted").status,
     "failed",
   );
+  const recovered = listed[0].exports.find(
+    (e) => e.id === "backup-interrupted",
+  );
+  assert.equal(recovered.status, "ready");
+  assert.equal(recovered.cloud.state, "failed");
+  const recoveredDownload = await browserResponse(
+    `/api/projects/${project.id}/exports/backup-interrupted/download`,
+    {},
+    user,
+  );
+  assert.equal(await recoveredDownload.text(), "recovered video");
   const download = await browserResponse(
     `/api/projects/${project.id}/exports/saved/download`,
     {},

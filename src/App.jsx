@@ -156,7 +156,7 @@ function App() {
         );
       const record = exportId
         ? await store.readRecord("exports", exportId)
-        : await store.ownedProject(project.id, user.id);
+        : await store.ownedProject(user.id, project.id);
       if (
         !record ||
         record.owner !== user.id ||
@@ -1129,7 +1129,10 @@ function App() {
                   </ul>
                   <button
                     className="primary full"
-                    disabled={!!busy}
+                    disabled={
+                      !!busy ||
+                      (user?.billingConfigured === false && !user?.development)
+                    }
                     onClick={() =>
                       billing(
                         user?.active && !user?.development
@@ -1138,9 +1141,11 @@ function App() {
                       )
                     }
                   >
-                    {user?.active && !user?.development
-                      ? "Manage subscription"
-                      : "Get Creator"}
+                    {user?.billingConfigured === false && !user?.development
+                      ? "Payments coming soon"
+                      : user?.active && !user?.development
+                        ? "Manage subscription"
+                        : "Get Creator"}
                     <ArrowUpRight size={17} />
                   </button>
                   <small>
