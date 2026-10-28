@@ -15,6 +15,25 @@ import {
 import { validateSegments, suggestClips, toSrt } from "../shared/clips.js";
 const urls = new Map();
 const activeJobs = new Set();
+async function recoverInterruptedExport(job) {
+  if (job.blob instanceof Blob && job.blob.size > 0) {
+    job.status = "ready";
+    job.cloud = { state: "failed", error: "Cloud backup was interrupted." };
+    delete job.error;
+  } else {
+    job.status = "failed";
+    job.error = "This export was interrupted. Please try again.";
+  }
+  await writeRecord("exports", job);
+}
+async function safeBackup(file, metadata) {
+  try {
+    const { backupIfConnected } = await import("./cloudinary-storage.js");
+    return await backupIfConnected(file, metadata);
+  } catch {
+    return { state: "failed", error: "Cloud backup could not be started." };
+  }
+}
 function asset(project, name, blob) {
   const key = project.id + ":" + name;
   if (!urls.has(key)) urls.set(key, URL.createObjectURL(blob));
@@ -60,9 +79,7 @@ export async function browserResponse(route, options, user) {
           job.status === "rendering" &&
           !activeJobs.has(job.id)
         ) {
-          job.status = "failed";
-          job.error = "This export was interrupted. Please try again.";
-          await writeRecord("exports", job);
+          await recoverInterruptedExport(job);
         }
       }
       return json(
@@ -104,8 +121,7 @@ export async function browserResponse(route, options, user) {
         clips: [],
       };
       await writeRecord("projects", p);
-      const { backupIfConnected } = await import("./cloudinary-storage.js");
-      p.cloud = await backupIfConnected(file, {
+      p.cloud = await safeBackup(file, {
         projectId: p.id,
         kind: "source",
       });
@@ -171,8 +187,7 @@ export async function browserResponse(route, options, user) {
       renderBrowserClip(p, JSON.parse(options.body))
         .then(async (blob) => {
           await writeRecord("exports", { ...job, blob, status: "rendering" });
-          const { backupIfConnected } = await import("./cloudinary-storage.js");
-          const cloud = await backupIfConnected(blob, {
+          const cloud = await safeBackup(blob, {
             projectId: p.id,
             kind: "export",
             exportId: job.id,
@@ -200,9 +215,7 @@ export async function browserResponse(route, options, user) {
       if (!job || job.owner !== owner || job.projectId !== p.id)
         throw new Error("Export not found.");
       if (job.status === "rendering" && !activeJobs.has(job.id)) {
-        job.status = "failed";
-        job.error = "This export was interrupted. Please try again.";
-        await writeRecord("exports", job);
+        await recoverInterruptedExport(job);
       }
       if (parts[5] === "download") {
         if (job.status !== "ready") throw new Error("The export is not ready.");

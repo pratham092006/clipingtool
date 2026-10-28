@@ -36,7 +36,11 @@ export async function uploadCloudVideoWith(
     );
     result = await response.json();
     if (!response.ok)
-      throw new Error(result.error?.message || "Cloudinary upload failed.");
+      throw new Error(
+        response.status === 403
+          ? "Cloudinary denied this upload. The account owner needs to check API key permissions."
+          : result.error?.message || "Cloudinary upload failed.",
+      );
     onProgress(Math.round((end / file.size) * 100));
   }
   if (result?.public_id !== ticket.params.public_id)

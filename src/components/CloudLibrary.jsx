@@ -30,6 +30,7 @@ export default function CloudLibrary({ user, busy }) {
         setCursor(null);
       }
     } catch (e) {
+      setStatus(null);
       setError(e.message);
     } finally {
       setLoading(false);
@@ -77,7 +78,7 @@ export default function CloudLibrary({ user, busy }) {
         <>
           <div className="cloud-connected">
             <ShieldCheck size={15} />
-            Connected · private uploads
+            Cloud account reachable · backups require a successful upload
           </div>
           {!assets.length ? (
             <div className="cloud-empty">
