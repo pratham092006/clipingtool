@@ -625,7 +625,7 @@ app.post(
       end > req.project.duration ||
       end <= start ||
       end - start > 180 ||
-      !["clean", "bold"].includes(style) ||
+      !["clean", "bold", "wordpop"].includes(style) ||
       !["vertical", "square", "landscape"].includes(format) ||
       !Number.isFinite(focus) ||
       focus < 0 ||

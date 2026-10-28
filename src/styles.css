@@ -2444,3 +2444,12 @@ footer > span:last-child {
   font-size: 14px;
   margin: 8px 0 18px;
 }
+.caption-demo.wordpop {
+  color: #d9f545;
+  font-size: 38px;
+  background: radial-gradient(ellipse at 20% 20%, #555068, #252833);
+}
+.live-caption.wordpop {
+  color: #d9f545;
+  font-size: 20px;
+}
