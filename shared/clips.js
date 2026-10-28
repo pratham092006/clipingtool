@@ -127,15 +127,17 @@ export function createAss(
       : format === "landscape"
         ? [1920, 1080]
         : [1080, 1920];
-  const size = style === "bold" ? 70 : 56;
-  const color = style === "bold" ? "&H0045F5D9" : "&H00FFFFFF";
+  const size = style === "bold" || style === "wordpop" ? 70 : 56;
+  const color =
+    style === "bold" || style === "wordpop" ? "&H0045F5D9" : "&H00FFFFFF";
   const header = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${w}\nPlayResY: ${h}\nWrapStyle: 0\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,${size},${color},&H00FFFFFF,&H00101018,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,2,85,85,${Math.round(h * 0.16)},1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
   const events = [];
   for (const s of segments.filter((s) => s.end > start && s.start < end)) {
     const words = s.text.split(/\s+/),
       groups = [];
-    for (let i = 0; i < words.length; i += 7)
-      groups.push(words.slice(i, i + 7).join(" "));
+    const groupSize = style === "wordpop" ? 1 : 7;
+    for (let i = 0; i < words.length; i += groupSize)
+      groups.push(words.slice(i, i + groupSize).join(" "));
     groups.forEach((text, i) => {
       const left = Math.max(
         start,

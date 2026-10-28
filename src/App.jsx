@@ -484,9 +484,23 @@ function App() {
       setError(e.message);
     }
   }
+  const currentSegment = selected?.transcript?.find(
+    (s) => s.start <= playTime && s.end > playTime,
+  );
+  const currentWords = currentSegment?.text.trim().split(/\s+/) || [];
   const currentCaption =
-    selected?.transcript?.find((s) => s.start <= playTime && s.end > playTime)
-      ?.text || "";
+    style === "wordpop" && currentSegment
+      ? currentWords[
+          Math.min(
+            currentWords.length - 1,
+            Math.floor(
+              ((playTime - currentSegment.start) /
+                (currentSegment.end - currentSegment.start)) *
+                currentWords.length,
+            ),
+          )
+        ]
+      : currentSegment?.text || "";
   const searchedMoments = selected
     ? findTranscriptMoments(
         selected.transcript,
@@ -1081,27 +1095,37 @@ function App() {
                 </div>
               </div>
               <div className="style-grid">
-                {["clean", "bold"].map((s) => (
+                {["clean", "bold", "wordpop"].map((s) => (
                   <button
                     key={s}
                     className={`style-card ${style === s ? "chosen" : ""}`}
                     onClick={() => {
                       setStyle(s);
                       setNotice(
-                        `${s === "clean" ? "Studio clean" : "Creator bold"} selected for your next export.`,
+                        `${s === "clean" ? "Studio clean" : s === "bold" ? "Creator bold" : "Word pop"} selected for your next export.`,
                       );
                     }}
                   >
                     <div className={`caption-demo ${s}`}>
                       <span>
-                        Good stories
-                        <br />
-                        deserve to be seen.
+                        {s === "wordpop" ? (
+                          "stories"
+                        ) : (
+                          <>
+                            Good stories
+                            <br />
+                            deserve to be seen.
+                          </>
+                        )}
                       </span>
                     </div>
                     <div>
                       <strong>
-                        {s === "clean" ? "Studio clean" : "Creator bold"}
+                        {s === "clean"
+                          ? "Studio clean"
+                          : s === "bold"
+                            ? "Creator bold"
+                            : "Word pop"}
                       </strong>
                       <span>
                         {style === s ? <Check size={18} /> : <Plus size={18} />}
@@ -1109,7 +1133,9 @@ function App() {
                       <p>
                         {s === "clean"
                           ? "White, outlined, and easy to read."
-                          : "Bold energy with a fresh lime accent."}
+                          : s === "bold"
+                            ? "Bold energy with a fresh lime accent."
+                            : "One word at a time, with estimated timing."}
                       </p>
                     </div>
                   </button>
@@ -1447,8 +1473,8 @@ function App() {
                         </div>
                       </div>
                       <p className="preview-hint">
-                        Preview captions are approximate. Exports split long
-                        sentences into shorter lines.
+                        Caption timing is approximate. Word pop estimates each
+                        word's timing from its sentence.
                       </p>
                       {!!selected.exports?.filter((e) => e.status === "ready")
                         .length && (
@@ -1607,6 +1633,7 @@ function App() {
                         >
                           <option value="clean">Studio clean</option>
                           <option value="bold">Creator bold</option>
+                          <option value="wordpop">Word pop</option>
                         </select>
                       </div>
                       <button

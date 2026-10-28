@@ -125,3 +125,21 @@ test("long sources can offer up to ten distinct suggestions", () => {
   assert.equal(clips.length, 10);
   for (const clip of clips) assert.ok(clip.end - clip.start <= 90);
 });
+
+test("word pop captions show timed individual words and respect trimming", () => {
+  const result = createAss(
+    [{ start: 0, end: 4, text: "One two three four" }],
+    1,
+    3,
+    "wordpop",
+  );
+  const lines = result
+    .split("\n")
+    .filter((line) => line.startsWith("Dialogue:"));
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /0:00:00\.00,0:00:01\.00.*two$/);
+  assert.match(lines[1], /0:00:01\.00,0:00:02\.00.*three$/);
+  assert.ok(
+    !lines.some((line) => line.endsWith("One") || line.endsWith("four")),
+  );
+});

@@ -128,7 +128,7 @@ export async function renderBrowserClip(project, options) {
     );
   if (
     !["vertical", "square", "landscape"].includes(options.format) ||
-    !["clean", "bold"].includes(options.style) ||
+    !["clean", "bold", "wordpop"].includes(options.style) ||
     !Number.isFinite(options.focus) ||
     options.focus < 0 ||
     options.focus > 100
