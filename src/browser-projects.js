@@ -13,6 +13,7 @@ import {
   renderBrowserClip,
 } from "./browser-media.js";
 import { validateSegments, suggestClips, toSrt } from "../shared/clips.js";
+import { rankProjectClipsByAudio } from "./audio-highlights.js";
 const urls = new Map();
 const activeJobs = new Set();
 async function recoverInterruptedExport(job) {
@@ -147,12 +148,13 @@ export async function browserResponse(route, options, user) {
       const body = JSON.parse(options.body);
       const segments = validateSegments(body.segments, p.duration);
       const target = [25, 45, 75].includes(body.target) ? body.target : 45;
-      const saved = await saveTranscriptAndUsage(
-        p,
-        segments,
-        suggestClips(segments, p.duration, target, 10),
-        limit,
-      );
+      let clips = suggestClips(segments, p.duration, target, 10);
+      try {
+        clips = await rankProjectClipsByAudio(clips, p.audio);
+      } catch {
+        // Keep transcript-based suggestions if audio analysis is unavailable.
+      }
+      const saved = await saveTranscriptAndUsage(p, segments, clips, limit);
       return json(serialize(saved));
     }
     if (parts[3] === "subtitles")
