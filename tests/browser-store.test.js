@@ -97,6 +97,32 @@ test("manual export rejects invalid ranges and captions without charging usage",
   assert.equal(invalid.status, 400);
   assert.equal(await usageFor(user.id), 0);
 });
+test("a silent project reports missing audio without breaking its listing", async () => {
+  const user = { id: "silent-owner", active: false };
+  const project = {
+    id: "silent-project",
+    owner: user.id,
+    created: 1,
+    duration: 10,
+    source: new Blob(["video"]),
+    audio: null,
+    thumbnail: new Blob(["thumbnail"]),
+    transcript: [],
+    clips: [],
+  };
+  await writeRecord("projects", project);
+  const response = await browserResponse("/api/projects", {}, user);
+  const projects = await response.json();
+  assert.equal(projects[0].hasAudio, false);
+  assert.equal(projects[0].assets.audio, null);
+  const audio = await browserResponse(
+    `/api/projects/${project.id}/audio`,
+    {},
+    user,
+  );
+  assert.equal(audio.status, 400);
+  assert.match((await audio.json()).error, /No readable audio/);
+});
 test("browser audio encoder creates bounded mono PCM WAV samples", async () => {
   const data = new DataView(
     await encodeWav(new Float32Array([-2, 0, 2])).arrayBuffer(),

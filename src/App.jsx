@@ -289,7 +289,11 @@ function App() {
       setView("editor");
       setClip(null);
       await loadProjects();
-      await transcribe(project);
+      if (browserProcessing && !project.hasAudio) {
+        setNotice(
+          "No readable audio found. Create a manual clip or import an SRT file.",
+        );
+      } else await transcribe(project);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -322,6 +326,12 @@ function App() {
     }
   }
   async function transcribe(project) {
+    if (browserProcessing && !project.hasAudio) {
+      setError(
+        "No readable audio found. Create a manual clip or import an SRT file.",
+      );
+      return;
+    }
     setBusy("Preparing audio for the speech model…");
     setError("");
     try {
@@ -1494,6 +1504,15 @@ function App() {
                       Save cloud copy
                     </button>
                   )}
+                </div>
+              )}
+              {browserProcessing && !selected.hasAudio && (
+                <div className="info-box">
+                  <p>
+                    No readable audio was found. You can create a manual clip or
+                    import an SRT file; automatic captions require readable
+                    speech audio.
+                  </p>
                 </div>
               )}
               {!clip ? (

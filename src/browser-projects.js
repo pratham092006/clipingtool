@@ -45,6 +45,7 @@ function serialize(p, jobs = []) {
   const { source, audio, thumbnail, owner, ...result } = p;
   return {
     ...result,
+    hasAudio: audio instanceof Blob && audio.size > 0,
     exports: jobs
       .filter((e) => e.projectId === p.id && e.owner === p.owner)
       .map(({ id, status, created, error, cloud }) => ({
@@ -56,7 +57,10 @@ function serialize(p, jobs = []) {
       })),
     assets: {
       video: asset(p, "video", source),
-      audio: asset(p, "audio", audio),
+      audio:
+        audio instanceof Blob && audio.size > 0
+          ? asset(p, "audio", audio)
+          : null,
       thumbnail: asset(p, "thumbnail", thumbnail),
     },
   };
@@ -109,7 +113,12 @@ export async function browserResponse(route, options, user) {
         throw new Error(
           "This browser holds 10 projects. Download your clips and delete an older project.",
         );
-      const audio = await extractAudio(file);
+      let audio = null;
+      try {
+        audio = await extractAudio(file);
+      } catch {
+        // The browser can still edit the video when audio is missing or unsupported.
+      }
       const p = {
         id: crypto.randomUUID(),
         owner,
@@ -141,6 +150,14 @@ export async function browserResponse(route, options, user) {
       }
       return json({ ok: true });
     }
+    if (parts[3] === "audio" && !(p.audio instanceof Blob && p.audio.size > 0))
+      return json(
+        {
+          error:
+            "No readable audio was found. Create a manual clip or import captions.",
+        },
+        400,
+      );
     if (parts[3] === "audio")
       return new Response(p.audio, {
         headers: { "Content-Type": "audio/wav" },
@@ -151,6 +168,7 @@ export async function browserResponse(route, options, user) {
       const target = [25, 45, 75].includes(body.target) ? body.target : 45;
       let clips = suggestClips(segments, p.duration, target, 10);
       try {
+        if (!p.audio) throw new Error("No audio available");
         clips = await rankProjectClipsByAudio(clips, p.audio);
       } catch {
         // Keep transcript-based suggestions if audio analysis is unavailable.
