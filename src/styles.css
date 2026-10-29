@@ -2459,3 +2459,34 @@ footer > span:last-child {
   color: #7c8294;
   margin: 8px 0;
 }
+.openshorts-box {
+  border-top: 1px solid #e6e5ee;
+  margin-top: 15px;
+  padding-top: 15px;
+}
+.openshorts-box > strong {
+  font-size: 13px;
+}
+.openshorts-box p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #71788e;
+}
+.openshorts-box .openshorts-error {
+  color: #b1434b;
+}
+.openshorts-results > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid #e8e8f0;
+  font-size: 12px;
+}
+.openshorts-results a {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #654cc9;
+}
