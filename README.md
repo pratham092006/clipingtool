@@ -10,7 +10,7 @@ A working first version of an AI-assisted clipping studio, with a **USD $20/mont
 
 - Email/password accounts with hashed passwords and server-side sessions.
 - Private MP4/MOV uploads, thumbnails, audio extraction, and a project library.
-- Browser-side English speech recognition using Transformers.js and a quantized Whisper model. The model downloads on first use; inference uses the visitor's hardware rather than a paid AI API.
+- Browser-side English speech recognition and experimental Hindi/mixed Hindi-English recognition using Transformers.js and quantized Whisper models. Each selected model downloads on first use; inference uses the visitor's hardware rather than a paid AI API. Accuracy varies, particularly on noisy or mixed-language audio, so review and edit captions before exporting.
 - Timestamped SRT import as a fallback when automatic speech recognition is unavailable.
 - Non-overlapping clip suggestions based on transcript hook, duration, and sentence-boundary cues. This is a deterministic ranking of an AI transcript, **not a trained multimodal highlights model or a virality predictor**.
 - Editable captions, two caption styles, clip timing, horizontal crop focus, and three output formats.

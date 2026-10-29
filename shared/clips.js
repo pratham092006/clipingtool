@@ -185,7 +185,17 @@ export function createAss(
   end,
   style = "clean",
   format = "vertical",
+  devanagariFont = false,
 ) {
+  const captionText = (text) => {
+    const safe = safeCaption(text);
+    return devanagariFont
+      ? safe.replace(
+          /[\u0900-\u097f]+/g,
+          (run) => `{\\fnNoto Sans Devanagari}${run}{\\fnNoto Sans}`,
+        )
+      : safe;
+  };
   const [w, h] =
     format === "square"
       ? [1080, 1080]
@@ -211,8 +221,8 @@ export function createAss(
         const text = group
           .map((word, index) =>
             index === i % 3
-              ? `{\\c&H00D9F5&}${safeCaption(word.text)}{\\c&HFFFFFF&}`
-              : safeCaption(word.text),
+              ? `{\\c&H00D9F5&}${captionText(word.text)}{\\c&HFFFFFF&}`
+              : captionText(word.text),
           )
           .join(" ");
         events.push(
@@ -228,7 +238,7 @@ export function createAss(
           right = Math.min(end, word.end);
         if (right > left)
           events.push(
-            `Dialogue: 0,${assTime(left - start)},${assTime(right - start)},Default,,0,0,0,,${safeCaption(word.text)}`,
+            `Dialogue: 0,${assTime(left - start)},${assTime(right - start)},Default,,0,0,0,,${captionText(word.text)}`,
           );
       }
       continue;
@@ -249,7 +259,7 @@ export function createAss(
       );
       if (right > left)
         events.push(
-          `Dialogue: 0,${assTime(left - start)},${assTime(right - start)},Default,,0,0,0,,${safeCaption(text)}`,
+          `Dialogue: 0,${assTime(left - start)},${assTime(right - start)},Default,,0,0,0,,${captionText(text)}`,
         );
     });
   }

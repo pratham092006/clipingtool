@@ -194,6 +194,18 @@ export async function renderBrowserClip(project, options) {
         "/fonts/NotoSans.ttf",
         new Uint8Array(await fontResponse.arrayBuffer()),
       );
+      const devanagari = project.transcript.some((s) =>
+        /[\u0900-\u097f]/.test(s.text),
+      );
+      if (devanagari) {
+        const response = await fetch("/fonts/NotoSansDevanagari.ttf");
+        if (!response.ok)
+          throw new Error("Hindi caption font could not be loaded.");
+        await ffmpeg.writeFile(
+          "/fonts/NotoSansDevanagari.ttf",
+          new Uint8Array(await response.arrayBuffer()),
+        );
+      }
       await ffmpeg.writeFile(
         "captions.ass",
         new TextEncoder().encode(
@@ -203,6 +215,7 @@ export async function renderBrowserClip(project, options) {
             options.end,
             options.style,
             options.format,
+            devanagari,
           ).replace(",Arial,", ",Noto Sans,"),
         ),
       );

@@ -67,3 +67,19 @@ test("word highlight shows a three-word phrase and highlights the timed word", (
   assert.ok(edited.includes("{\\c&H00D9F5&}new"));
   assert.ok(!edited.includes("one"));
 });
+test("mixed-script browser captions switch fonts without accepting subtitle overrides", () => {
+  const output = createAss(
+    [{ start: 0, end: 2, text: "नमस्ते hello {\\bad}" }],
+    0,
+    2,
+    "clean",
+    "vertical",
+    true,
+  );
+  assert.ok(
+    output.includes(
+      "{\\fnNoto Sans Devanagari}नमस्ते{\\fnNoto Sans} hello bad",
+    ),
+  );
+  assert.ok(!output.includes("{\\bad}"));
+});

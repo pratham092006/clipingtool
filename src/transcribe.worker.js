@@ -7,7 +7,9 @@ self.onmessage = async ({ data }) => {
     if (!recognizer)
       recognizer = await pipeline(
         "automatic-speech-recognition",
-        "Xenova/whisper-tiny.en",
+        data.language === "hi"
+          ? "Xenova/whisper-tiny"
+          : "Xenova/whisper-tiny.en",
         {
           dtype: "q8",
           device: "wasm",
@@ -29,12 +31,15 @@ self.onmessage = async ({ data }) => {
       chunk_length_s: 30,
       stride_length_s: 5,
       return_timestamps: "word",
+      ...(data.language === "hi"
+        ? { language: "hindi", task: "transcribe" }
+        : {}),
     });
     const chunks = result.chunks || [];
     const segments = groupTimedWords(chunks, data.duration);
     if (!segments.length)
       throw new Error(
-        "No clear English speech was found. Try a recording with clearer audio or import an SRT transcript.",
+        "No clear speech was found. Try a recording with clearer audio or import an SRT transcript.",
       );
     self.postMessage({ type: "complete", segments });
   } catch (e) {

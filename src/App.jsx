@@ -69,6 +69,7 @@ function App() {
     [link, setLink] = useState(""),
     [rights, setRights] = useState(false),
     [target, setTarget] = useState(45),
+    [speechLanguage, setSpeechLanguage] = useState("en"),
     [style, setStyle] = useState("clean"),
     [mobile, setMobile] = useState(false),
     [selected, setSelected] = useState(null),
@@ -356,9 +357,10 @@ function App() {
               "The speech model could not start. Check your connection or import an SRT transcript.",
             ),
           );
-        worker.current.postMessage({ audio, duration: project.duration }, [
-          audio.buffer,
-        ]);
+        worker.current.postMessage(
+          { audio, duration: project.duration, language: speechLanguage },
+          [audio.buffer],
+        );
       });
       await saveTranscript(project, segments);
       setNotice(
@@ -907,10 +909,18 @@ function App() {
                         <option value={75}>60–90 seconds</option>
                       </select>
                     </label>
-                    <span>
-                      <span className="green-dot" />
-                      English captions included
-                    </span>
+                    <label>
+                      Speech language{" "}
+                      <select
+                        value={speechLanguage}
+                        onChange={(e) => setSpeechLanguage(e.target.value)}
+                      >
+                        <option value="en">English</option>
+                        <option value="hi">
+                          Hindi / mixed Hindi-English (experimental)
+                        </option>
+                      </select>
+                    </label>
                   </div>
                   <label className="rights-check">
                     <input
@@ -1357,7 +1367,7 @@ function App() {
                     "01",
                     "Upload your recording",
                     browserProcessing
-                      ? "Choose an MP4 or MOV with English speech, up to 100 MB and 15 minutes. When Cloudinary is connected, your recording also gets a private cloud backup."
+                      ? "Choose an MP4 or MOV up to 100 MB and 15 minutes. Select English or experimental Hindi speech. When Cloudinary is connected, your recording also gets a private cloud backup."
                       : "Choose an MP4 or MOV with English speech, up to 60 minutes and 1 GB. Confirm you own it or have permission to use it.",
                   ],
                   [
@@ -1416,7 +1426,7 @@ function App() {
                   <h1>{selected.name}</h1>
                   <p>
                     {formatTime(selected.duration)} source · {selected.width} ×{" "}
-                    {selected.height} · English
+                    {selected.height}
                   </p>
                 </div>
                 <div className="editor-actions">
