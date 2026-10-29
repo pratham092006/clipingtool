@@ -62,6 +62,41 @@ test("usage and transcript are committed atomically when allowance is exceeded",
     "uploaded",
   );
 });
+test("manual export rejects invalid ranges and captions without charging usage", async () => {
+  const user = { id: "manual-owner", active: false };
+  const project = {
+    id: "manual-project",
+    owner: user.id,
+    duration: 60,
+    source: new Blob(["video"]),
+    audio: new Blob(["audio"]),
+    thumbnail: new Blob(["thumbnail"]),
+    transcript: [],
+    clips: [],
+  };
+  await writeRecord("projects", project);
+  const options = {
+    start: 0,
+    end: 10,
+    format: "vertical",
+    framing: "fit",
+    style: "clean",
+    focus: 50,
+    captions: true,
+  };
+  const call = (body) =>
+    browserResponse(
+      `/api/projects/${project.id}/exports`,
+      { method: "POST", body: JSON.stringify(body) },
+      user,
+    );
+  const needsTranscript = await call(options);
+  assert.equal(needsTranscript.status, 400);
+  assert.match((await needsTranscript.json()).error, /captions first/);
+  const invalid = await call({ ...options, captions: false, end: 91 });
+  assert.equal(invalid.status, 400);
+  assert.equal(await usageFor(user.id), 0);
+});
 test("browser audio encoder creates bounded mono PCM WAV samples", async () => {
   const data = new DataView(
     await encodeWav(new Float32Array([-2, 0, 2])).arrayBuffer(),

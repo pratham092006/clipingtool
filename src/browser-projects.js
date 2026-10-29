@@ -11,6 +11,7 @@ import {
   inspectVideo,
   extractAudio,
   renderBrowserClip,
+  validateBrowserClipOptions,
 } from "./browser-media.js";
 import { validateSegments, suggestClips, toSrt } from "../shared/clips.js";
 import { rankProjectClipsByAudio } from "./audio-highlights.js";
@@ -167,7 +168,9 @@ export async function browserResponse(route, options, user) {
         { headers: { "Content-Type": "text/plain" } },
       );
     if (parts[3] === "exports" && method === "POST") {
-      if (!p.transcript.length)
+      const exportOptions = JSON.parse(options.body);
+      validateBrowserClipOptions(p, exportOptions);
+      if (!p.transcript.length && exportOptions.captions)
         throw new Error("Generate or import captions first.");
       if (
         (await allRecords("exports")).filter(
@@ -177,6 +180,8 @@ export async function browserResponse(route, options, user) {
         throw new Error(
           "This project has 10 saved exports. Download your clips and remove the project to free browser storage.",
         );
+      if (!p.transcript.length)
+        await saveTranscriptAndUsage(p, p.transcript, p.clips, limit);
       const job = {
         id: crypto.randomUUID(),
         owner,
@@ -186,7 +191,7 @@ export async function browserResponse(route, options, user) {
       };
       await writeRecord("exports", job);
       activeJobs.add(job.id);
-      renderBrowserClip(p, JSON.parse(options.body))
+      renderBrowserClip(p, exportOptions)
         .then(async (blob) => {
           await writeRecord("exports", { ...job, blob, status: "rendering" });
           const cloud = await safeBackup(blob, {

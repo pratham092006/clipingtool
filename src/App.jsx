@@ -394,6 +394,21 @@ function App() {
     setExportJob(null);
     setError("");
   }
+  function startManualClip() {
+    setClip({
+      id: "manual",
+      start: 0,
+      end: Math.min(selected.duration, target, 90),
+      title: "Manual clip",
+    });
+    if (!selected.transcript.length) setCaptions(false);
+    setExportJob(null);
+    setError("");
+    if (video.current) {
+      video.current.currentTime = 0;
+      video.current.pause();
+    }
+  }
   async function removeProject(project) {
     if (
       !confirm(
@@ -1430,6 +1445,16 @@ function App() {
                   </p>
                 </div>
                 <div className="editor-actions">
+                  {browserProcessing && (
+                    <button
+                      className="secondary"
+                      disabled={!!busy}
+                      onClick={startManualClip}
+                    >
+                      <Scissors size={16} />
+                      Create manual clip
+                    </button>
+                  )}
                   <button
                     className="secondary"
                     disabled={!!busy}
@@ -1482,7 +1507,9 @@ function App() {
                   <p>
                     {busy
                       ? "The speech model is preparing a transcript. You can return to this project later."
-                      : "Generate captions or import an SRT file to find your first clips."}
+                      : browserProcessing
+                        ? "Generate captions, import an SRT file, or create a manual clip."
+                        : "Generate captions or import an SRT file to find your first clips."}
                   </p>
                   {!busy && (
                     <button
@@ -1777,6 +1804,7 @@ function App() {
                           Burn in captions
                           <input
                             type="checkbox"
+                            disabled={!selected.transcript.length}
                             checked={captions}
                             onChange={(e) => {
                               setCaptions(e.target.checked);
@@ -1784,6 +1812,11 @@ function App() {
                             }}
                           />
                         </label>
+                        {!selected.transcript.length && (
+                          <small>
+                            Generate or import a transcript to add captions.
+                          </small>
+                        )}
                         <select
                           value={style}
                           onChange={(e) => {
@@ -1827,21 +1860,23 @@ function App() {
                           Download finished clip <Check size={16} />
                         </a>
                       )}
-                      <a
-                        className="subtitle-download"
-                        href={apiUrl(
-                          `/api/projects/${selected.id}/subtitles?start=${clip.start}&end=${clip.end}`,
-                        )}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          download(
+                      {!!selected.transcript.length && (
+                        <a
+                          className="subtitle-download"
+                          href={apiUrl(
                             `/api/projects/${selected.id}/subtitles?start=${clip.start}&end=${clip.end}`,
-                            "captions.srt",
-                          );
-                        }}
-                      >
-                        Download subtitles (.srt)
-                      </a>
+                          )}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            download(
+                              `/api/projects/${selected.id}/subtitles?start=${clip.start}&end=${clip.end}`,
+                              "captions.srt",
+                            );
+                          }}
+                        >
+                          Download subtitles (.srt)
+                        </a>
+                      )}
                     </section>
                   </div>
                   <div className="section-title">
@@ -1920,7 +1955,7 @@ function App() {
                     <h2>Review the transcript</h2>
                     <button
                       className="secondary"
-                      disabled={!!busy}
+                      disabled={!!busy || !selected.transcript.length}
                       onClick={async () => {
                         setBusy("Saving captions…");
                         try {

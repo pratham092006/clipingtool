@@ -119,8 +119,7 @@ export function videoFramingFilter(width, height, framing, focusExpression) {
     return `scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black,setsar=1`;
   return `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}:'(iw-ow)*(${focusExpression})':(ih-oh)/2,setsar=1`;
 }
-export async function renderBrowserClip(project, options) {
-  if (rendering) throw new Error("An export is already running in this tab.");
+export function validateBrowserClipOptions(project, options) {
   if (
     !Number.isFinite(options.start) ||
     !Number.isFinite(options.end) ||
@@ -142,6 +141,10 @@ export async function renderBrowserClip(project, options) {
     options.focus > 100
   )
     throw new Error("Invalid export settings.");
+}
+export async function renderBrowserClip(project, options) {
+  if (rendering) throw new Error("An export is already running in this tab.");
+  validateBrowserClipOptions(project, options);
   rendering = true;
   let ffmpeg;
   try {
