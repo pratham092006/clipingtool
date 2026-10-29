@@ -2453,6 +2453,14 @@ footer > span:last-child {
   color: #d9f545;
   font-size: 20px;
 }
+.live-caption.highlight {
+  font-size: 20px;
+}
+.live-caption.highlight .active-word,
+.caption-demo.highlight em {
+  color: #f5d900;
+  font-style: normal;
+}
 .tracking-hint {
   font-size: 11px;
   line-height: 1.4;

@@ -40,3 +40,30 @@ test("edited captions fall back safely and invalid timestamps are discarded", ()
   ];
   assert.equal(groupTimedWords(chunks, 2)[0].text, "ok");
 });
+test("word highlight shows a three-word phrase and highlights the timed word", () => {
+  const segment = {
+    start: 0,
+    end: 3,
+    text: "one two three",
+    words: [
+      { text: "one", start: 0, end: 1 },
+      { text: "two", start: 1, end: 2 },
+      { text: "three", start: 2, end: 3 },
+    ],
+  };
+  const events = createAss([segment], 0.5, 2.5, "highlight")
+    .split("\n")
+    .filter((line) => line.startsWith("Dialogue:"));
+  assert.equal(events.length, 3);
+  assert.match(events[0], /0:00:00\.00,0:00:00\.50/);
+  assert.ok(events[1].includes("one {\\c&H00D9F5&}two{\\c&HFFFFFF&} three"));
+  assert.match(events[2], /0:00:01\.50,0:00:02\.00/);
+  const edited = createAss(
+    [{ ...segment, text: "new words" }],
+    0,
+    3,
+    "highlight",
+  );
+  assert.ok(edited.includes("{\\c&H00D9F5&}new"));
+  assert.ok(!edited.includes("one"));
+});

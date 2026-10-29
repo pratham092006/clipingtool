@@ -168,6 +168,17 @@ export function safeCaption(text) {
     .replace(/[\\{}]/g, "")
     .replace(/\r?\n/g, "\\N");
 }
+export function captionHighlightWords(segment) {
+  const aligned = timedCaptionWords(segment);
+  if (aligned.length) return aligned;
+  const words = segment.text.trim().split(/\s+/).filter(Boolean);
+  return words.map((text, i) => ({
+    text,
+    start: segment.start + ((segment.end - segment.start) * i) / words.length,
+    end:
+      segment.start + ((segment.end - segment.start) * (i + 1)) / words.length,
+  }));
+}
 export function createAss(
   segments,
   start,
@@ -181,12 +192,35 @@ export function createAss(
       : format === "landscape"
         ? [1920, 1080]
         : [1080, 1920];
-  const size = style === "bold" || style === "wordpop" ? 70 : 56;
+  const size = ["bold", "wordpop", "highlight"].includes(style) ? 70 : 56;
   const color =
     style === "bold" || style === "wordpop" ? "&H0045F5D9" : "&H00FFFFFF";
   const header = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${w}\nPlayResY: ${h}\nWrapStyle: 0\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,${size},${color},&H00FFFFFF,&H00101018,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,2,85,85,${Math.round(h * 0.16)},1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
   const events = [];
   for (const s of segments.filter((s) => s.end > start && s.start < end)) {
+    if (style === "highlight") {
+      const words = captionHighlightWords(s);
+      for (let i = 0; i < words.length; i++) {
+        const left = Math.max(start, words[i].start),
+          right = Math.min(end, words[i].end);
+        if (right <= left) continue;
+        const group = words.slice(
+          Math.floor(i / 3) * 3,
+          Math.floor(i / 3) * 3 + 3,
+        );
+        const text = group
+          .map((word, index) =>
+            index === i % 3
+              ? `{\\c&H00D9F5&}${safeCaption(word.text)}{\\c&HFFFFFF&}`
+              : safeCaption(word.text),
+          )
+          .join(" ");
+        events.push(
+          `Dialogue: 0,${assTime(left - start)},${assTime(right - start)},Default,,0,0,0,,${text}`,
+        );
+      }
+      continue;
+    }
     const aligned = style === "wordpop" ? timedCaptionWords(s) : [];
     if (aligned.length) {
       for (const word of aligned) {

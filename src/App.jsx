@@ -36,7 +36,7 @@ import {
 import { parseSrt } from "./subtitles.js";
 import { fetchVideoLink } from "./video-link.js";
 import { findTranscriptMoments } from "./moment-search.js";
-import { timedCaptionWords } from "../shared/clips.js";
+import { timedCaptionWords, captionHighlightWords } from "../shared/clips.js";
 import { analyzeFaceTrack, trackFocusAt } from "./face-track.js";
 import "./styles.css";
 import AuthModal from "./components/AuthModal.jsx";
@@ -535,6 +535,13 @@ function App() {
     }
   }
   const alignedWords = currentSegment ? timedCaptionWords(currentSegment) : [];
+  const highlightWords =
+    currentSegment && style === "highlight"
+      ? captionHighlightWords(currentSegment)
+      : [];
+  const highlightIndex = highlightWords.findIndex(
+    (word) => word.start <= playTime && word.end > playTime,
+  );
   const currentCaption =
     style === "wordpop" && currentSegment
       ? alignedWords.length
@@ -1147,20 +1154,24 @@ function App() {
                 </div>
               </div>
               <div className="style-grid">
-                {["clean", "bold", "wordpop"].map((s) => (
+                {["clean", "bold", "wordpop", "highlight"].map((s) => (
                   <button
                     key={s}
                     className={`style-card ${style === s ? "chosen" : ""}`}
                     onClick={() => {
                       setStyle(s);
                       setNotice(
-                        `${s === "clean" ? "Studio clean" : s === "bold" ? "Creator bold" : "Word pop"} selected for your next export.`,
+                        `${s === "clean" ? "Studio clean" : s === "bold" ? "Creator bold" : s === "highlight" ? "Word highlight" : "Word pop"} selected for your next export.`,
                       );
                     }}
                   >
                     <div className={`caption-demo ${s}`}>
                       <span>
-                        {s === "wordpop" ? (
+                        {s === "highlight" ? (
+                          <>
+                            Good <em>stories</em> matter
+                          </>
+                        ) : s === "wordpop" ? (
                           "stories"
                         ) : (
                           <>
@@ -1177,7 +1188,9 @@ function App() {
                           ? "Studio clean"
                           : s === "bold"
                             ? "Creator bold"
-                            : "Word pop"}
+                            : s === "highlight"
+                              ? "Word highlight"
+                              : "Word pop"}
                       </strong>
                       <span>
                         {style === s ? <Check size={18} /> : <Plus size={18} />}
@@ -1187,7 +1200,9 @@ function App() {
                           ? "White, outlined, and easy to read."
                           : s === "bold"
                             ? "Bold energy with a fresh lime accent."
-                            : "One word at a time, with estimated timing."}
+                            : s === "highlight"
+                              ? "Three words at a time, with the current word highlighted."
+                              : "One word at a time, using available word timings."}
                       </p>
                     </div>
                   </button>
@@ -1527,11 +1542,33 @@ function App() {
                               }
                             }}
                           />
-                          {captions && currentCaption && (
-                            <div className={`live-caption ${style}`}>
-                              {currentCaption}
-                            </div>
-                          )}
+                          {captions &&
+                            (style === "highlight"
+                              ? highlightIndex >= 0
+                              : currentCaption) && (
+                              <div className={`live-caption ${style}`}>
+                                {style === "highlight"
+                                  ? highlightWords
+                                      .slice(
+                                        Math.floor(highlightIndex / 3) * 3,
+                                        Math.floor(highlightIndex / 3) * 3 + 3,
+                                      )
+                                      .map((word, index) => (
+                                        <span
+                                          key={index}
+                                          className={
+                                            index === highlightIndex % 3
+                                              ? "active-word"
+                                              : ""
+                                          }
+                                        >
+                                          {index > 0 ? " " : ""}
+                                          {word.text}
+                                        </span>
+                                      ))
+                                  : currentCaption}
+                              </div>
+                            )}
                         </div>
                       </div>
                       <p className="preview-hint">
@@ -1747,6 +1784,7 @@ function App() {
                           <option value="clean">Studio clean</option>
                           <option value="bold">Creator bold</option>
                           <option value="wordpop">Word pop</option>
+                          <option value="highlight">Word highlight</option>
                         </select>
                       </div>
                       <button
