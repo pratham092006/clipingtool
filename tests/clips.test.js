@@ -25,6 +25,25 @@ test("recommendations remain in source bounds and do not duplicate the same pass
       );
   }
 });
+test("suggestions prefer sentence and pause boundaries over a mid-sentence cut", () => {
+  const clips = suggestClips(
+    [
+      { start: 0, end: 5, text: "This is a first part." },
+      { start: 5, end: 10, text: "And this continues" },
+      { start: 10, end: 15, text: "with more detail" },
+      { start: 15, end: 20, text: "and a conclusion." },
+      { start: 22, end: 27, text: "A new idea begins." },
+      { start: 27, end: 32, text: "The second part follows." },
+      { start: 32, end: 37, text: "This ends the explanation." },
+    ],
+    37,
+    15,
+    2,
+  );
+  assert.equal(clips[0].start, 0);
+  assert.equal(clips[0].end, 20);
+  assert.match(clips[0].reason, /pause or sentence boundary/);
+});
 test("timestamp validation rejects invalid, unordered and out-of-bounds captions", () => {
   for (const segments of [
     [{ start: -1, end: 2, text: "a" }],

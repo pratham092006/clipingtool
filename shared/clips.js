@@ -66,9 +66,15 @@ export function suggestClips(segments, duration, target = 45, count = 5) {
   for (let i = 0; i < segments.length; i++) {
     const start = segments[i].start;
     const selected = [];
+    let longestGap = 0;
     let best;
     for (let j = i; j < Math.min(segments.length, i + 300); j++) {
       if (segments[j].end - start > target + 15) break;
+      if (j > i)
+        longestGap = Math.max(
+          longestGap,
+          segments[j].start - segments[j - 1].end,
+        );
       selected.push(segments[j]);
       const length = segments[j].end - start;
       if (length < Math.min(15, duration * 0.8)) continue;
@@ -81,10 +87,24 @@ export function suggestClips(segments, duration, target = 45, count = 5) {
           selected[0].text,
         );
       const complete = /[.!?]["']?$/.test(segments[j].text);
+      const startsAtBoundary =
+        i === 0 ||
+        /[.!?]["']?$/.test(segments[i - 1].text) ||
+        start - segments[i - 1].end >= 0.8;
+      const endsAtBoundary =
+        complete ||
+        j === segments.length - 1 ||
+        segments[j + 1].start - segments[j].end >= 0.8;
+      const danglingStart = /^(and|but|so|because|then|also|or)\b/i.test(
+        selected[0].text,
+      );
       const score =
         50 +
-        (hook ? 16 : 0) +
-        (complete ? 14 : 0) -
+        (hook ? 6 : 0) +
+        (startsAtBoundary ? 14 : 0) +
+        (endsAtBoundary ? 12 : 0) -
+        (danglingStart && !startsAtBoundary ? 8 : 0) -
+        Math.min(15, Math.max(0, longestGap - 2) * 2) -
         Math.abs(length - target) * 0.45 +
         Math.min(text.split(/\s+/).length / 20, 5);
       if (!best || score > best.score)
@@ -93,11 +113,10 @@ export function suggestClips(segments, duration, target = 45, count = 5) {
           end: segments[j].end,
           text,
           score,
-          reason: hook
-            ? "A clear opening with an idea worth exploring."
-            : complete
-              ? "A complete thought with a natural ending."
-              : "A focused passage to review and refine.",
+          reason:
+            startsAtBoundary && endsAtBoundary
+              ? "Starts and ends near a pause or sentence boundary."
+              : "A passage to review and refine; adjust its timing as needed.",
         };
     }
     if (best) candidates.push(best);

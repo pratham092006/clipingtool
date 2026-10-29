@@ -41,7 +41,6 @@ import { analyzeFaceTrack, trackFocusAt } from "./face-track.js";
 import "./styles.css";
 import AuthModal from "./components/AuthModal.jsx";
 import CloudLibrary from "./components/CloudLibrary.jsx";
-import OpenShortsJob from "./components/OpenShortsJob.jsx";
 import {
   api,
   apiFetch,
@@ -78,6 +77,7 @@ function App() {
     [momentSearch, setMomentSearch] = useState(""),
     [exportJob, setExportJob] = useState(null),
     [format, setFormat] = useState("vertical"),
+    [framing, setFraming] = useState("crop"),
     [focus, setFocus] = useState(50),
     [faceTrack, setFaceTrack] = useState(null),
     [captions, setCaptions] = useState(true),
@@ -450,6 +450,7 @@ function App() {
           start: +clip.start,
           end: +clip.end,
           format,
+          ...(browserProcessing ? { framing } : {}),
           focus,
           ...(currentTrack ? { track: currentTrack.points } : {}),
           style,
@@ -875,8 +876,9 @@ function App() {
                       </div>
                       <p>
                         Use a direct HTTPS link to an MP4 or MOV that permits
-                        browser access. YouTube links need private test access;
-                        Kick page links are not supported yet.
+                        browser access. YouTube and Kick page links are not
+                        supported by browser processing yet; upload a video file
+                        you have permission to use instead.
                       </p>
                       <button
                         className="text-button"
@@ -884,12 +886,6 @@ function App() {
                       >
                         Use a video file <ArrowRight size={15} />
                       </button>
-                      <OpenShortsJob
-                        user={user}
-                        link={link}
-                        rights={rights}
-                        busy={busy}
-                      />
                     </div>
                   )}
                   <div className="upload-options">
@@ -1494,6 +1490,10 @@ function App() {
                         <div
                           className="video-frame"
                           style={{
+                            background:
+                              browserProcessing && framing === "fit"
+                                ? "black"
+                                : undefined,
                             aspectRatio:
                               format === "vertical"
                                 ? "9/16"
@@ -1511,6 +1511,10 @@ function App() {
                             controls
                             playsInline
                             style={{
+                              objectFit:
+                                browserProcessing && framing === "fit"
+                                  ? "contain"
+                                  : "cover",
                               objectPosition: `${currentTrack ? trackFocusAt(currentTrack.points, Math.max(0, playTime - clip.start)) * 100 : focus}% 50%`,
                             }}
                             onLoadedMetadata={(e) => {
@@ -1651,45 +1655,76 @@ function App() {
                         </div>
                       </div>
                       <div className="control-section">
-                        <label htmlFor="focus">
-                          Horizontal framing <span>{focus}%</span>
-                        </label>
                         {browserProcessing && (
                           <>
-                            <button
-                              className="secondary"
-                              disabled={!!busy}
-                              onClick={trackFace}
-                            >
-                              <Sparkles size={14} />{" "}
-                              {currentTrack
-                                ? "Re-track face"
-                                : "Auto-track face"}
-                            </button>
+                            <label>Video framing</label>
+                            <div className="format-buttons">
+                              {[
+                                ["crop", "Fill frame"],
+                                ["fit", "Show full video"],
+                              ].map(([id, label]) => (
+                                <button
+                                  className={framing === id ? "selected" : ""}
+                                  key={id}
+                                  onClick={() => {
+                                    setFraming(id);
+                                    setExportJob(null);
+                                  }}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
                             <p className="tracking-hint">
-                              {currentTrack
-                                ? "Face tracking active. Moving the slider switches to manual framing."
-                                : "Tracks the largest visible face; review before exporting."}
+                              {framing === "fit"
+                                ? "Keeps the whole video visible with black bars where needed. Great for gameplay."
+                                : "Fills the frame by cropping the sides. Adjust framing below."}
                             </p>
                           </>
                         )}
-                        <input
-                          id="focus"
-                          type="range"
-                          min="0"
-                          max="100"
-                          value={focus}
-                          onChange={(e) => {
-                            setFaceTrack(null);
-                            setFocus(+e.target.value);
-                            setExportJob(null);
-                          }}
-                        />
-                        <small>
-                          Move the crop left or right to keep your subject in
-                          view.
-                        </small>
                       </div>
+                      {(!browserProcessing || framing === "crop") && (
+                        <div className="control-section">
+                          <label htmlFor="focus">
+                            Horizontal framing <span>{focus}%</span>
+                          </label>
+                          {browserProcessing && (
+                            <>
+                              <button
+                                className="secondary"
+                                disabled={!!busy}
+                                onClick={trackFace}
+                              >
+                                <Sparkles size={14} />{" "}
+                                {currentTrack
+                                  ? "Re-track face"
+                                  : "Auto-track face"}
+                              </button>
+                              <p className="tracking-hint">
+                                {currentTrack
+                                  ? "Face tracking active. Moving the slider switches to manual framing."
+                                  : "Tracks the largest visible face; review before exporting."}
+                              </p>
+                            </>
+                          )}
+                          <input
+                            id="focus"
+                            type="range"
+                            min="0"
+                            max="100"
+                            value={focus}
+                            onChange={(e) => {
+                              setFaceTrack(null);
+                              setFocus(+e.target.value);
+                              setExportJob(null);
+                            }}
+                          />
+                          <small>
+                            Move the crop left or right to keep your subject in
+                            view.
+                          </small>
+                        </div>
+                      )}
                       <div className="control-section">
                         <label className="toggle-label">
                           Burn in captions

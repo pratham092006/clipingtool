@@ -114,6 +114,11 @@ export async function extractAudio(file) {
   }
 }
 let rendering = false;
+export function videoFramingFilter(width, height, framing, focusExpression) {
+  if (framing === "fit")
+    return `scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black,setsar=1`;
+  return `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}:'(iw-ow)*(${focusExpression})':(ih-oh)/2,setsar=1`;
+}
 export async function renderBrowserClip(project, options) {
   if (rendering) throw new Error("An export is already running in this tab.");
   if (
@@ -129,6 +134,8 @@ export async function renderBrowserClip(project, options) {
     );
   if (
     !["vertical", "square", "landscape"].includes(options.format) ||
+    (options.framing !== undefined &&
+      !["crop", "fit"].includes(options.framing)) ||
     !["clean", "bold", "wordpop"].includes(options.style) ||
     !Number.isFinite(options.focus) ||
     options.focus < 0 ||
@@ -177,7 +184,7 @@ export async function renderBrowserClip(project, options) {
     const focusExpression = options.track?.length
       ? trackExpression(options.track)
       : String(options.focus / 100);
-    let filter = `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:'(iw-ow)*(${focusExpression})':(ih-oh)/2,setsar=1`;
+    let filter = videoFramingFilter(w, h, options.framing, focusExpression);
     if (options.captions) {
       const fontResponse = await fetch("/fonts/NotoSans.ttf");
       if (!fontResponse.ok)
