@@ -41,6 +41,7 @@ import { analyzeFaceTrack, trackFocusAt } from "./face-track.js";
 import "./styles.css";
 import AuthModal from "./components/AuthModal.jsx";
 import CloudLibrary from "./components/CloudLibrary.jsx";
+import OpenShortsJob from "./components/OpenShortsJob.jsx";
 import {
   api,
   apiFetch,
@@ -874,8 +875,8 @@ function App() {
                       </div>
                       <p>
                         Use a direct HTTPS link to an MP4 or MOV that permits
-                        browser access. YouTube and Kick page links are not
-                        supported yet.
+                        browser access. YouTube links need private test access;
+                        Kick page links are not supported yet.
                       </p>
                       <button
                         className="text-button"
@@ -883,6 +884,12 @@ function App() {
                       >
                         Use a video file <ArrowRight size={15} />
                       </button>
+                      <OpenShortsJob
+                        user={user}
+                        link={link}
+                        rights={rights}
+                        busy={busy}
+                      />
                     </div>
                   )}
                   <div className="upload-options">

@@ -70,3 +70,11 @@ The browser download includes FFmpeg WASM and Noto Sans; see the font's OFL lice
 Complete Google/email delivery, Stripe tests, customer policies and support, account deletion, representative quality/performance testing, and a durable authorization/usage design for paid features. Vercel Hobby is restricted to non-commercial use; choose a suitable plan for a paid service. No hosting plan is upgraded automatically.
 
 The older Docker/worker guide describes the optional server-processing alternative. It is not needed for this Vercel-only deployment.
+
+## Private YouTube link test with hosted OpenShorts
+
+This optional test sends creator-approved YouTube video links to the OpenShorts hosted service to generate downloadable clips. It is separate from browser-local editing and does not import the provider's project into the browser editor. A provider account and server-only `OPENSHORTS_API_KEY` are required; the hosted provider's quota, pricing, watermark, data use and retention terms apply. Verify the account's current terms and rights before enabling it.
+
+Set production-only `OPENSHORTS_ALLOWED_EMAILS` to a comma-separated list of verified Supabase account emails and `OPENSHORTS_TOKEN_SECRET` to a random secret of at least 32 characters. Add `OPENSHORTS_API_KEY` as a sensitive production variable and redeploy. No `VITE_` prefix. Do not paste secrets in chat. The test UI appears only for allowed signed-in accounts when all settings exist. Jobs use short-lived account-bound handles; the provider reports a one-hour job retention. The UI keeps the handle in the current browser session and offers the provider's temporary HTTPS download links. If provider results do not contain a signed `download_url`, a download cannot be offered.
+
+This is a private prototype, not a public multi-user SaaS integration: the provider account and quota are shared across the allowlist, there is no durable job store or server-enforced rate/usage ledger, and the full provider workflow must be tested with a real test account. Do not expose the shared key to public users. Normal Kick page links are not supported by this integration.
